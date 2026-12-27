@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Pidge Home"><link rel="apple-touch-icon" href="home-eye.png"><link rel="icon" href="home-eye.png">
+<title>Pidge Home</title><link rel="stylesheet" href="home.css?v=102"><script defer src="home.js"></script></head>
+<body>
+<section id="setup">
+<form id="pair"><img src="home-eye.png" width="86" alt=""><h1>Pidge Home</h1>
+<p>On iPad, tap Share → Add to Home Screen in Safari. Open the new icon before pairing.</p>
+<label>Household screen name<input id="name" value="Home" required maxlength="16"></label>
+<button class="primary">Connect this display</button><p id="notice" role="status">Everyone at home can read and reply as this account.</p><small><a href="Pigeon-Credits.txt" target="_blank" rel="noopener">Pigeon recording by dobroide &middot; CC BY 4.0</a></small></form></section>
+<main hidden>
+<aside><header><img src="home-eye.png" width="46" alt=""><div><b id="title"></b><small id="status"></small></div></header>
+<button id="clock">Show clock</button>
+<h3>Buddies</h3><nav></nav>
+<button id="sound">Sound off</button></aside>
+<article><header><div><b id="target"></b><small id="presence"></small></div><time></time></header>
+<div id="log" role="log"></div><div id="typing"></div><footer>
+<div id="quick"><button>On my way!</button><button>Got it</button><button>Love you ♥</button></div>
+<form id="compose"><button id="photo" type="button" aria-label="Attach a photo">＋</button><input type="file" accept="image/*" hidden id="file"><input id="body" maxlength="800" placeholder="Message" aria-label="Message"><button class="primary">Send</button></form>
+</footer></article></main>
+<button hidden id="idle"><span id="date"></span><strong></strong><span id="waiting"></span><small>Tap to open Pidge Home</small></button>
+<div hidden id="toast" role="status"></div></body></html>

@@ -1,0 +1,6 @@
+$b='G:/Codex/Builds/PidgePublic';$v='G:/Codex/Cache/Pidge/vitasdk';$env:VITASDK=$v;$env:Path="$v/bin;$env:Path";New-Item -ItemType Directory -Force "$b/vita"|out-null;Add-Type -AssemblyName System.Drawing;$im=[Drawing.Bitmap]::new("$pwd/vita/brand.png");$vals=foreach($y in 0..63){foreach($x in 0..63){$c=$im.GetPixel($x,$y);'0xff{0:x2}{1:x2}{2:x2}' -f $c.B,$c.G,$c.R}};$im.Dispose();"static const unsigned brand[]={"+($vals -join ',')+"};"|set-content -Encoding ascii "$b/vita/brand.h";$ErrorActionPreference='Stop';$dest="$b/vita";New-Item -ItemType Directory -Force $dest|Out-Null;function Check-VitaBuild {if($LASTEXITCODE){throw "Vita build failed"}}
+arm-vita-eabi-gcc -Os -I. -I"$dest" vita/pidge.c cJSON.c -o "$dest/app.elf" "-Wl,-q" -lSceCtrl_stub -lSceDisplay_stub -lSceNet_stub -lSceHttp_stub -lSceSsl_stub -lSceSysmodule_stub -lSceIofilemgr_stub -lm;Check-VitaBuild
+vita-elf-create "$dest/app.elf" "$dest/app.velf";Check-VitaBuild
+vita-make-fself -s "$dest/app.velf" "$dest/eboot.bin";Check-VitaBuild
+vita-mksfoex -s TITLE_ID=PIDGEC001 Pidge "$dest/param.sfo";Check-VitaBuild
+vita-pack-vpk -s "$dest/param.sfo" -b "$dest/eboot.bin" -a vita/bubble.png=sce_sys/icon0.png "$b/Pidge.vpk";Check-VitaBuild

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pidge Paper</title><link rel="stylesheet" href="paper.css"></head>
+<body><header><img src="home-eye.png" alt=""><b>Pidge <i>Paper</i></b><button id="refresh" hidden>Refresh</button></header>
+<main id="gate"><small>THE PERSONAL EDITION</small>
+<h1>Letters from<br>your flock.</h1>
+<p>Bring your Lobby and private messages to this Kindle.</p>
+<form id="pair"><label for="name">Your Pidge name</label><input id="name" required maxlength="16" autocomplete="off">
+<label><input id="existing" type="checkbox" checked> Link my existing account</label>
+<button class="solid" id="connect">Request access</button></form>
+<p id="help">Approve this Kindle in Pidge on another device. For a new profile, uncheck the box and ask the owner to approve.</p></main>
+<div id="app" hidden><nav><button id="people">Buddies</button><strong id="room">Lobby</strong><button id="prefs">Aa</button></nav>
+<div id="settings" hidden><button id="size">Text size</button> <button id="auto">Auto refresh</button> <button id="logout">Sign out</button></div>
+<div id="list" hidden></div>
+<section id="thread"><div id="log"></div><button hidden id="new">New messages ↓</button>
+<form id="write"><input id="text" maxlength="800" placeholder="Write a message" aria-label="Message" required><button class="solid" id="send">Send</button></form></section></div>
+<footer id="note" role="status">Connecting…</footer><script src="paper.js"></script></body></html>

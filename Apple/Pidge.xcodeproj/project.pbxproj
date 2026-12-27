@@ -1,0 +1,376 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1;
+classes = {
+};
+objectVersion = 56;
+objects = {
+5B92D3BA9F4BB5ABCE9B7885 = {
+isa = "PBXFileReference";
+path = "Pidge.swift";
+lastKnownFileType = "sourcecode.swift";
+sourceTree = "<group>";
+};
+BE8B31ACB8791B7E16438F01 = {
+isa = "PBXFileReference";
+path = "Views.swift";
+lastKnownFileType = "sourcecode.swift";
+sourceTree = "<group>";
+};
+B70EF8F287B988A45022836E = {
+isa = "PBXFileReference";
+path = "App.swift";
+lastKnownFileType = "sourcecode.swift";
+sourceTree = "<group>";
+};
+795A02A63DC9C1E86758E98F = {
+isa = "PBXFileReference";
+path = "Assets.xcassets";
+lastKnownFileType = "folder.assetcatalog";
+sourceTree = "<group>";
+};
+74D5C50E9576B450C3D25FFA = {
+isa = "PBXFileReference";
+path = "pigeon.png";
+lastKnownFileType = "image.png";
+sourceTree = "<group>";
+};
+F7936A9762E4BBE426D07CC9 = {
+isa = "PBXFileReference";
+path = "received.wav";
+lastKnownFileType = "audio.wav";
+sourceTree = "<group>";
+};
+8B5C5FD182B8242AC75B1353 = {
+isa = "PBXFileReference";
+path = "typing.wav";
+lastKnownFileType = "audio.wav";
+sourceTree = "<group>";
+};
+C48D69C6C4799568B3909032 = {
+isa = "PBXFileReference";
+path = "dm-received.wav";
+lastKnownFileType = "audio.wav";
+sourceTree = "<group>";
+};
+9DE0FD1840C177A52EC61F1B = {
+isa = "PBXFileReference";
+path = "dm-typing.wav";
+lastKnownFileType = "audio.wav";
+sourceTree = "<group>";
+};
+313B0DFEC6359C96688CADD9 = {
+isa = "PBXFileReference";
+path = "Pigeon-Credits.txt";
+lastKnownFileType = "text";
+sourceTree = "<group>";
+};
+21CBD0A37F9C53B32E096A90 = {
+isa = "PBXFileReference";
+explicitFileType = "wrapper.application";
+includeInIndex = 0;
+path = "Pidge Home.app";
+sourceTree = "BUILT_PRODUCTS_DIR";
+};
+5572DA456741DC676E657FCE = {
+isa = "PBXBuildFile";
+fileRef = "5B92D3BA9F4BB5ABCE9B7885";
+};
+1611BBCF5D3645E2E01EBCA7 = {
+isa = "PBXBuildFile";
+fileRef = "BE8B31ACB8791B7E16438F01";
+};
+44F73BE64EC5CB0CD57968B1 = {
+isa = "PBXBuildFile";
+fileRef = "B70EF8F287B988A45022836E";
+};
+61F2CE43E664F1D0078B0F68 = {
+isa = "PBXSourcesBuildPhase";
+buildActionMask = 2147483647;
+files = ("5572DA456741DC676E657FCE","1611BBCF5D3645E2E01EBCA7","44F73BE64EC5CB0CD57968B1",);
+runOnlyForDeploymentPostprocessing = 0;
+};
+F48DDF5BA2F6F5216BCD4D2C = {
+isa = "PBXFrameworksBuildPhase";
+buildActionMask = 2147483647;
+files = ();
+runOnlyForDeploymentPostprocessing = 0;
+};
+32F145AE27B8560B9D9CEC00 = {
+isa = "PBXBuildFile";
+fileRef = "795A02A63DC9C1E86758E98F";
+};
+3B2008ABC9833A90464FA9BE = {
+isa = "PBXBuildFile";
+fileRef = "74D5C50E9576B450C3D25FFA";
+};
+7F71454135002EACB65CF148 = {
+isa = "PBXBuildFile";
+fileRef = "F7936A9762E4BBE426D07CC9";
+};
+F3524D95CCBEA7F92D678A14 = {
+isa = "PBXBuildFile";
+fileRef = "8B5C5FD182B8242AC75B1353";
+};
+B2BC82D539F4B6A2A4DE5BEB = {
+isa = "PBXBuildFile";
+fileRef = "C48D69C6C4799568B3909032";
+};
+C529508CFF653E613EC625A3 = {
+isa = "PBXBuildFile";
+fileRef = "9DE0FD1840C177A52EC61F1B";
+};
+32974F5AF70F5669138416A6 = {
+isa = "PBXBuildFile";
+fileRef = "313B0DFEC6359C96688CADD9";
+};
+5AB98FC1F113566502C775E4 = {
+isa = "PBXResourcesBuildPhase";
+buildActionMask = 2147483647;
+files = ("32F145AE27B8560B9D9CEC00","3B2008ABC9833A90464FA9BE","7F71454135002EACB65CF148","F3524D95CCBEA7F92D678A14","B2BC82D539F4B6A2A4DE5BEB","C529508CFF653E613EC625A3","32974F5AF70F5669138416A6",);
+runOnlyForDeploymentPostprocessing = 0;
+};
+F9F475ED2D213103B19BCA94 = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+PRODUCT_NAME = "Pidge Home";
+PRODUCT_BUNDLE_IDENTIFIER = "net.pidgehouse.home";
+SWIFT_VERSION = "5.0";
+ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+INFOPLIST_FILE = "iphoneos.plist";
+SDKROOT = "iphoneos";
+CODE_SIGN_STYLE = "Automatic";
+LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+IPHONEOS_DEPLOYMENT_TARGET = "15.0";
+TARGETED_DEVICE_FAMILY = "2";
+SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+SUPPORTS_MACCATALYST = "NO";
+SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+DEBUG_INFORMATION_FORMAT = "dwarf";
+ENABLE_TESTABILITY = "YES";
+};
+name = "Debug";
+};
+CC5D3D70461D222885A32A6C = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+PRODUCT_NAME = "Pidge Home";
+PRODUCT_BUNDLE_IDENTIFIER = "net.pidgehouse.home";
+SWIFT_VERSION = "5.0";
+ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+INFOPLIST_FILE = "iphoneos.plist";
+SDKROOT = "iphoneos";
+CODE_SIGN_STYLE = "Automatic";
+LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+IPHONEOS_DEPLOYMENT_TARGET = "15.0";
+TARGETED_DEVICE_FAMILY = "2";
+SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+SUPPORTS_MACCATALYST = "NO";
+SWIFT_OPTIMIZATION_LEVEL = "-O";
+DEBUG_INFORMATION_FORMAT = "dwarf";
+ENABLE_TESTABILITY = "NO";
+};
+name = "Release";
+};
+F46F9F800F8BDBF791194B35 = {
+isa = "XCConfigurationList";
+buildConfigurations = ("F9F475ED2D213103B19BCA94","CC5D3D70461D222885A32A6C",);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = "Release";
+};
+43729BCD93A3DC053F370225 = {
+isa = "PBXNativeTarget";
+name = "Pidge Home";
+productName = "Pidge Home";
+productReference = "21CBD0A37F9C53B32E096A90";
+productType = "com.apple.product-type.application";
+buildConfigurationList = "F46F9F800F8BDBF791194B35";
+buildPhases = ("61F2CE43E664F1D0078B0F68","F48DDF5BA2F6F5216BCD4D2C","5AB98FC1F113566502C775E4",);
+buildRules = ();
+dependencies = ();
+};
+17D9A4CA5FAC49EDDD548C7C = {
+isa = "PBXFileReference";
+explicitFileType = "wrapper.application";
+includeInIndex = 0;
+path = "Pidge.app";
+sourceTree = "BUILT_PRODUCTS_DIR";
+};
+A6D43FB5A3C9ECC86822ADD1 = {
+isa = "PBXBuildFile";
+fileRef = "5B92D3BA9F4BB5ABCE9B7885";
+};
+6876AEC6E5F240CFB5339650 = {
+isa = "PBXBuildFile";
+fileRef = "BE8B31ACB8791B7E16438F01";
+};
+00008512527210378C83D8B7 = {
+isa = "PBXBuildFile";
+fileRef = "B70EF8F287B988A45022836E";
+};
+56666F6BE1EEDDD7E48D0AC3 = {
+isa = "PBXSourcesBuildPhase";
+buildActionMask = 2147483647;
+files = ("A6D43FB5A3C9ECC86822ADD1","6876AEC6E5F240CFB5339650","00008512527210378C83D8B7",);
+runOnlyForDeploymentPostprocessing = 0;
+};
+2398990CE5FD6097E2AA64D1 = {
+isa = "PBXFrameworksBuildPhase";
+buildActionMask = 2147483647;
+files = ();
+runOnlyForDeploymentPostprocessing = 0;
+};
+1206C846668BAD9308A4ECA3 = {
+isa = "PBXBuildFile";
+fileRef = "795A02A63DC9C1E86758E98F";
+};
+093B44076DA7D4C23C658F8F = {
+isa = "PBXBuildFile";
+fileRef = "74D5C50E9576B450C3D25FFA";
+};
+E49FD0DFDC3D34AF637E80B4 = {
+isa = "PBXBuildFile";
+fileRef = "F7936A9762E4BBE426D07CC9";
+};
+4315D7FF34FFF73D228F08E5 = {
+isa = "PBXBuildFile";
+fileRef = "8B5C5FD182B8242AC75B1353";
+};
+CD20765551DE3A452FA9E252 = {
+isa = "PBXBuildFile";
+fileRef = "C48D69C6C4799568B3909032";
+};
+231B6E23660EDD24CA95E0B3 = {
+isa = "PBXBuildFile";
+fileRef = "9DE0FD1840C177A52EC61F1B";
+};
+373EFAD0D29805AF9A99289A = {
+isa = "PBXBuildFile";
+fileRef = "313B0DFEC6359C96688CADD9";
+};
+8CDD46AB97218BCCA7173B40 = {
+isa = "PBXResourcesBuildPhase";
+buildActionMask = 2147483647;
+files = ("1206C846668BAD9308A4ECA3","093B44076DA7D4C23C658F8F","E49FD0DFDC3D34AF637E80B4","4315D7FF34FFF73D228F08E5","CD20765551DE3A452FA9E252","231B6E23660EDD24CA95E0B3","373EFAD0D29805AF9A99289A",);
+runOnlyForDeploymentPostprocessing = 0;
+};
+11D4AF89FA3085BA9EFEF475 = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+PRODUCT_NAME = "Pidge";
+PRODUCT_BUNDLE_IDENTIFIER = "net.pidgehouse.mac";
+SWIFT_VERSION = "5.0";
+ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+INFOPLIST_FILE = "macosx.plist";
+SDKROOT = "macosx";
+CODE_SIGN_STYLE = "Automatic";
+LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+MACOSX_DEPLOYMENT_TARGET = "12.0";
+ARCHS = "arm64";
+CODE_SIGN_IDENTITY = "-";
+SUPPORTED_PLATFORMS = "macosx";
+SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+DEBUG_INFORMATION_FORMAT = "dwarf";
+ENABLE_TESTABILITY = "YES";
+};
+name = "Debug";
+};
+6226EDFE75EB59091727632F = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+PRODUCT_NAME = "Pidge";
+PRODUCT_BUNDLE_IDENTIFIER = "net.pidgehouse.mac";
+SWIFT_VERSION = "5.0";
+ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+INFOPLIST_FILE = "macosx.plist";
+SDKROOT = "macosx";
+CODE_SIGN_STYLE = "Automatic";
+LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+MACOSX_DEPLOYMENT_TARGET = "12.0";
+ARCHS = "arm64";
+CODE_SIGN_IDENTITY = "-";
+SUPPORTED_PLATFORMS = "macosx";
+SWIFT_OPTIMIZATION_LEVEL = "-O";
+DEBUG_INFORMATION_FORMAT = "dwarf";
+ENABLE_TESTABILITY = "NO";
+};
+name = "Release";
+};
+1A2A59ED6B1817C48F139217 = {
+isa = "XCConfigurationList";
+buildConfigurations = ("11D4AF89FA3085BA9EFEF475","6226EDFE75EB59091727632F",);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = "Release";
+};
+62A688E2E0F030799325FE26 = {
+isa = "PBXNativeTarget";
+name = "Pidge";
+productName = "Pidge";
+productReference = "17D9A4CA5FAC49EDDD548C7C";
+productType = "com.apple.product-type.application";
+buildConfigurationList = "1A2A59ED6B1817C48F139217";
+buildPhases = ("56666F6BE1EEDDD7E48D0AC3","2398990CE5FD6097E2AA64D1","8CDD46AB97218BCCA7173B40",);
+buildRules = ();
+dependencies = ();
+};
+0A3E27B8CA818264D75C8D81 = {
+isa = "PBXGroup";
+name = "Products";
+sourceTree = "<group>";
+children = ("21CBD0A37F9C53B32E096A90","17D9A4CA5FAC49EDDD548C7C",);
+};
+AD936FCBED631FA67E05C3EA = {
+isa = "PBXGroup";
+sourceTree = "<group>";
+children = ("5B92D3BA9F4BB5ABCE9B7885","BE8B31ACB8791B7E16438F01","B70EF8F287B988A45022836E","795A02A63DC9C1E86758E98F","74D5C50E9576B450C3D25FFA","F7936A9762E4BBE426D07CC9","8B5C5FD182B8242AC75B1353","C48D69C6C4799568B3909032","9DE0FD1840C177A52EC61F1B","313B0DFEC6359C96688CADD9","0A3E27B8CA818264D75C8D81",);
+};
+73EBF6644258C120893E685D = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+CLANG_ENABLE_MODULES = "YES";
+SWIFT_COMPILATION_MODE = "wholemodule";
+SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+DEBUG_INFORMATION_FORMAT = "dwarf";
+ENABLE_TESTABILITY = "YES";
+};
+name = "Debug";
+};
+0B0C687DF8B6B8DC790B519C = {
+isa = "XCBuildConfiguration";
+buildSettings = {
+CLANG_ENABLE_MODULES = "YES";
+SWIFT_COMPILATION_MODE = "wholemodule";
+SWIFT_OPTIMIZATION_LEVEL = "-O";
+DEBUG_INFORMATION_FORMAT = "dwarf";
+ENABLE_TESTABILITY = "NO";
+};
+name = "Release";
+};
+A964DD4136F390AFDF0E5FBA = {
+isa = "XCConfigurationList";
+buildConfigurations = ("73EBF6644258C120893E685D","0B0C687DF8B6B8DC790B519C",);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = "Release";
+};
+4813494D137E1631BBA301D5 = {
+isa = "PBXProject";
+mainGroup = "AD936FCBED631FA67E05C3EA";
+targets = ("43729BCD93A3DC053F370225","62A688E2E0F030799325FE26",);
+productRefGroup = "0A3E27B8CA818264D75C8D81";
+buildConfigurationList = "A964DD4136F390AFDF0E5FBA";
+compatibilityVersion = "Xcode 14.0";
+developmentRegion = "en";
+knownRegions = ("en","Base",);
+projectDirPath = "";
+projectRoot = "";
+attributes = {
+BuildIndependentTargetsInParallel = "YES";
+};
+};
+};
+rootObject = "4813494D137E1631BBA301D5";
+}

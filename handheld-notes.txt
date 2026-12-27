@@ -1,0 +1,7 @@
+Pidge console preview
+Roku: sideload the intact Roku ZIP in Developer Mode. OK opens text input. Up/down changes conversations and left/right scrolls.
+Vita: install the VPK with VitaShell on a homebrew-ready Vita. D-pad selects a key. Cross types, Square inserts space, Circle deletes, Triangle switches case. L/R changes conversation with an empty draft. SELECT pages back through history. START submits.
+DSi XL: use prepare.py as described in README.md. Use a homebrew launcher and configured Wi-Fi. D-pad or touch selects letters. A types, X spaces, Y shifts, B deletes, Start submits. Select pages through history. L/R changes chats with an empty draft. Start+B exits. Network calls may temporarily pause input.
+For the first connection, submit your exact display name and verify the matching code in Requests on a linked device. A new name needs the server owner's approval. Wait for the next refresh.
+These console previews support text in the Lobby and existing buddy chats. Photos, file downloads and full profile tools require another client. Hardware testing is pending. Console fonts and text input are limited.
+Retroid Pocket G2: install Pidge-G2.apk on the handheld. This edition installs separately from the phone edition. Open a chat in Plum, Fern or Nightshift to use the side panel. X writes, Start sends, L/R scrolls and Y opens settings. Leave a chat with B.

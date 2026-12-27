@@ -1,0 +1,1 @@
+<component name="Poll" extends="Task"><interface><field id="body" type="string"/><field id="reply" type="assocarray" alwaysNotify="true"/></interface><script type="text/brightscript" uri="pkg:/components/Poll.brs"/></component>

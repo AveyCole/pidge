@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' version '8.11.1' }
+layout.buildDirectory.set(file('G:/Codex/Builds/PidgePublic/android-phone'))
+android {
+ namespace 'net.pidge.circle'
+ compileSdk 36
+ buildToolsVersion '36.0.0'
+ defaultConfig {
+  applicationId 'net.pidge.community.phone'
+  minSdk 26
+  targetSdk 35
+  versionCode 22
+  versionName '0.8.1'
+ }
+ sourceSets.main {
+  manifest.srcFile 'AndroidManifest.xml'
+  java.srcDirs=['src']
+
+  assets.srcDirs=['../assets']
+  res.srcDirs=['../res']
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+
+def stageSources = tasks.register('stageSources', Sync) {
+ from('../Pidge.java','../Alerts.java')
+ into(layout.buildDirectory.dir('pushSources'))
+}
+android.sourceSets.main.java.srcDir(layout.buildDirectory.dir('pushSources'))
+tasks.named('preBuild').configure { dependsOn(stageSources) }

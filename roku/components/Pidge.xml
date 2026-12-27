@@ -1,0 +1,16 @@
+<component name="Pidge" extends="Scene">
+<script type="text/brightscript" uri="pkg:/components/Pidge.brs"/>
+<children>
+<Rectangle width="1280" height="720" color="0x211e33ff"/>
+<Rectangle translation="[60,42]" width="280" height="634" color="0x332e48ff"/>
+<Poster translation="[82,60]" width="62" height="62" uri="pkg:/bird.png"/>
+<Label translation="[158,69]" text="Pidge" font="font:LargeBoldSystemFont"/>
+<Label id="roster" translation="[84,150]" width="246" height="466" wrap="true" color="0xebdcffff"/>
+<Label id="heading" translation="[375,60]" width="805" font="font:LargeBoldSystemFont" color="0xfadcecff"/>
+<Rectangle translation="[375,115]" width="835" height="2" color="0x66567eff"/>
+<Label id="log" translation="[375,128]" width="815" height="412" vertAlign="bottom" wrap="true" maxLines="12"/>
+<Label id="status" translation="[375,552]" width="814" height="47" color="0xbfe8d9ff"/>
+<Rectangle translation="[375,609]" width="835" height="67" color="0x61417dff"/>
+<Label translation="[400,625]" text="OK  Write     •     ↑ ↓  Chats     •     ← →  History" />
+<Timer id="clock" duration="4" repeat="true"/>
+</children></component>

@@ -1,0 +1,609 @@
+package net.pidge.circle;
+import android.app.*;import android.content.*;import android.os.*;import android.view.*;import android.widget.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.util.Base64;
+import java.io.*;import java.net.*;import java.util.*;import org.json.*;
+public class Pidge extends Activity {
+ TextView pill,clear;String typingCaption="";
+ int phase=0;
+ Runnable pulse=new Runnable(){public void run(){
+ if(!live||!chat||pill==null||pill.getVisibility()!=View.VISIBLE)return;
+ String dots=new String[]{"● · ·","· ● ·","· · ●"}[phase++%3];pill.setText(studio?dots+"    "+typingCaption:typingCaption+"   "+dots);h.postDelayed(this,240);
+ }};
+ void showTyping(boolean active){
+ if(pill==null)return;
+ if(!active){h.removeCallbacks(pulse);pill.setVisibility(View.GONE);}
+ else if(pill.getVisibility()!=View.VISIBLE){pill.setVisibility(View.VISIBLE);pulse.run();}
+ }
+ boolean wasTyping;int seen=-1;
+ int directSeq=-1;boolean directWriting;
+ boolean directAudio(JSONObject j){
+  int seq=j.optInt("dmSeq");boolean active=j.optBoolean("dmTyping");
+  String cue=directSeq<0?null:seq>directSeq?"dm-received":active&&!directWriting?"dm-typing":null;
+  directSeq=seq;directWriting=active;
+  if(cue!=null)sound(cue);
+  return cue!=null;
+ }
+ android.media.MediaPlayer player;
+ void sound(String name){
+ if(!live)return;
+ if(player!=null)player.release();
+ player=new android.media.MediaPlayer();
+ try(android.content.res.AssetFileDescriptor f=getAssets().openFd(name+".wav")){
+ player.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT).build());
+ player.setDataSource(f.getFileDescriptor(),f.getStartOffset(),f.getLength());player.setOnPreparedListener(p->{if(live)p.start();});player.prepareAsync();
+ }catch(Exception ex){android.util.Log.w("Pidge","Audio unavailable",ex);}
+ }
+ final java.util.concurrent.ExecutorService photoWorkers=java.util.concurrent.Executors.newFixedThreadPool(2);
+ final android.util.LruCache<String,Bitmap> pics=new android.util.LruCache<String,Bitmap>(20);
+ void inlinePhoto(String id,boolean mine,TextView caption){
+  ImageView img=add(list,new ImageView(this),dp(242));
+  LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)img.getLayoutParams();
+  lp.gravity=mine?Gravity.RIGHT:Gravity.LEFT;lp.height=dp(162);
+  img.setScaleType(ImageView.ScaleType.FIT_CENTER);img.setContentDescription("Shared photo");
+  img.setOnClickListener(v->caption.performClick());
+  img.setOnLongClickListener(v->{wallChoices(id,mine);return true;});
+  Bitmap cached=pics.get(id);if(cached!=null){img.setImageBitmap(cached);return;}
+  photoWorkers.execute(()->{
+   if(img.getParent()==null)return;
+   try{
+    HttpURLConnection c=connect("preview/"+id);
+    byte[] bytes=read(c.getInputStream());Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+    if(bmp==null)throw new IOException();
+    pics.put(id,bmp);runOnUiThread(()->img.setImageBitmap(bmp));
+   }catch(Exception e){runOnUiThread(()->img.setVisibility(View.GONE));}
+  });
+ }
+ public void onDestroy(){photoWorkers.shutdownNow();if(player!=null)player.release();super.onDestroy();}
+ boolean studio,plum,fern,night;
+ int accent,contrast;
+ Typeface fontAsset(String id){return Typeface.createFromAsset(getAssets(),id+".ttf");}
+ String theme;boolean pixel,pocket;Typeface dot,wordmark,bodyFace,lobbyFace,clockFace;int bar,paper,side;
+ void palette(String name){
+ theme=name;plum=name.equals("Plum");fern=name.equals("Fern");night=name.equals("Nightshift");studio=plum||fern||night;glass=studio||name.equals("Glass");
+ wordmark=fontAsset(night?"archivoblack":studio?"fraunces":"YesevaOne-Regular");
+ clockFace=night?fontAsset("ibmplexmono"):null;
+ bodyFace=fontAsset(night?"spacegrotesk":studio?"atkinsonhyperlegible":"Sarabun-Regular");
+ lobbyFace=night?bodyFace:studio?wordmark:fontAsset("BreeSerif-Regular");pocket=name.equals("Pocket");pixel=pocket||name.equals("Post");
+ ink=pocket?0xff432747:pixel?0xff193960:0xff273253;bar=pocket?0xffed93a4:0xff204477;side=pocket?0xfff9d3ca:0xffe4edf6;paper=pocket?0xfffff1eb:0xfffffff6;
+ if(studio){
+ ink=plum?0xff3a2543:fern?0xff233c31:0xfffaf4dd;
+ side=plum?0xfff8eff5:fern?0xffedf3e3:0xff12181d;
+ paper=plum?0xfffffcf7:fern?0xfffffef6:0xff192027;
+ bar=plum?0xffeedbed:fern?0xffe5eddb:side;
+ accent=plum?0xff613b79:fern?0xff256145:0xffffd044;
+ contrast=night?0xff12181d:-1;
+ }
+ }
+ void settings(boolean themes){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  LinearLayout panel=box(false);skin(panel,0xffe6f5ff,0xfff4faff);
+  TextView heading=add(panel,label(themes?"Theme":"Settings"),-1);heading.setTextSize(23);heading.setGravity(17);heading.setTypeface(lobbyFace);heading.setTextColor(studio?ink:0xff19365b);
+  if(themes){
+   for(String t:new String[]{"Plum","Fern","Nightshift","Classic","Glass","Post","Pocket"}){
+    TextView item=btn(panel,t.equals(theme)?t+"   ✓":t,-1,()->{
+     d.dismiss();if(t.equals(theme))return;
+     String draft=entry==null?"":entry.getText().toString(),filter=find==null?"":find.getText().toString();
+     palette(t);pref.edit().putString("theme",theme).apply();draw();
+     if(entry!=null)entry.setText(draft);if(find!=null)find.setText(filter);
+    });
+    if(t.equals("Plum")||t.equals("Fern")||t.equals("Nightshift"))item.setTypeface(fontAsset(t.equals("Nightshift")?"archivoblack":"fraunces"));
+    if(t.equals(theme)){flat(item,studio?accent:0xff204477,studio&&!plum?4:18);item.setTextColor(studio?contrast:-1);}
+   }
+   btn(panel,"Back",-1,()->{d.dismiss();settings(false);});
+  }else{
+   btn(panel,"Theme   ›",-1,()->{d.dismiss();settings(true);});
+   if(!key.isEmpty())btn(panel,"Notifications",-1,()->{d.dismiss();notifications();});
+   btn(panel,"Recording credits",-1,()->{
+    d.dismiss();try(java.util.Scanner scan=new java.util.Scanner(getAssets().open("Pigeon-Credits.txt"))){
+     new AlertDialog.Builder(this).setMessage(scan.useDelimiter("\\A").next()).setPositiveButton("OK",null).show();
+    }catch(IOException ignored){}
+   });
+   if(clear!=null&&clear.isEnabled())btn(panel,"Clear Lobby",-1,()->{d.dismiss();clear.performClick();});
+   btn(panel,"Done",-1,d::dismiss);
+  }
+  ScrollView sc=new ScrollView(this);sc.addView(panel);d.setContentView(sc);d.show();
+  d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+  d.getWindow().setLayout(Math.min(dp(360),getResources().getDisplayMetrics().widthPixels-dp(28)),-2);
+ }
+ static String BASE=""; String base=BASE,key,room="plaza",last="",download="",secret="";
+ SharedPreferences pref; Handler h=new Handler(); boolean glass,busy,live,chat; long typed;
+ LinearLayout root,list;ScrollView scroll;TextView info,title; EditText entry,find; JSONObject state;
+ int ink=0xff273253;
+ int dp(int x){return Math.round(getResources().getDisplayMetrics().density*x);}
+ LinearLayout box(boolean row){LinearLayout l=new LinearLayout(this);l.setOrientation(row?0:1);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+ <T extends View>T add(LinearLayout l,T v,int w){LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(w==0&&l.getOrientation()==0?0:w==0?-1:w,w==0&&l.getOrientation()==1?0:-2,w==0?1:0);a.setMargins(dp(3),dp(4),dp(3),dp(4));l.addView(v,a);return v;}
+ void skin(View v,int a,int b){if(studio){a=b=v instanceof EditText||v instanceof ScrollView?paper:side;}GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{a,b});g.setCornerRadius(dp(fern||night?4:glass?18:1));g.setStroke(dp(1),glass?0x5590b2d3:0xff85858c);v.setBackground(g);if(glass)v.setClipToOutline(true);v.setPadding(dp(10),dp(9),dp(10),dp(9));}
+ TextView label(String s){TextView t=new TextView(this);t.setText(s);if(glass)t.setTypeface(bodyFace);else if(pixel)t.setTypeface(Typeface.MONOSPACE);t.setTextSize(pixel?14:16);t.setTextColor(ink);return t;}
+ TextView btn(LinearLayout l,String s,int w,Runnable r){TextView t=add(l,label(s),w);skin(t,glass?0xffffffff:0xffefefe9,glass?0xffb3def5:0xffcecec7);if(pixel){skin(t,side,side);t.setTextColor(ink);}t.setGravity(17);t.setMinHeight(dp(44));t.setOnClickListener(v->r.run());return t;}
+ EditText field(String hint){EditText e=new EditText(this);if(glass){e.setTypeface(bodyFace);e.setTextSize(16);}else if(pixel)e.setTypeface(Typeface.MONOSPACE);e.setHint(hint);e.setTextColor(ink);e.setHintTextColor(0xff697492);e.setSingleLine();skin(e,-1,-1);return e;}
+ JSONObject obj(Object... a){JSONObject j=new JSONObject();try{for(int i=0;i<a.length;i+=2)j.put((String)a[i],a[i+1]);}catch(Exception ignored){}return j;}
+ public void onCreate(Bundle b){super.onCreate(b);pref=getSharedPreferences("pidge",0);base=BASE=pref.getString("endpoint","");
+ if(base.isEmpty()){
+ LinearLayout pane=new LinearLayout(this);pane.setOrientation(LinearLayout.VERTICAL);pane.setPadding(dp(30),dp(42),dp(30),dp(24));pane.setBackgroundColor(0xfff3e6f1);
+ TextView title=new TextView(this);title.setText("Pidge  /  Connect to your server");title.setTextSize(25);title.setTextColor(0xff482f63);pane.addView(title);
+ EditText host=new EditText(this);host.setSingleLine(true);host.setHint("Trusted HTTPS hostname only");pane.addView(host);
+ Button go=new Button(this);go.setText("Connect");pane.addView(go);go.setOnClickListener(v->{String dns=host.getText().toString().trim();
+ if(!dns.matches("[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+")){host.setError("Enter just the DNS name");return;}
+ pref.edit().putString("endpoint","https://"+dns+"/pidge/").apply();recreate();});setContentView(pane);return;}
+ key=pref.getString("key","");lobbyFace=Typeface.createFromAsset(getAssets(),"BreeSerif-Regular.ttf");wordmark=Typeface.createFromAsset(getAssets(),"YesevaOne-Regular.ttf");bodyFace=Typeface.createFromAsset(getAssets(),"Sarabun-Regular.ttf");dot=Typeface.createFromAsset(getAssets(),"dot.ttf");palette(pref.getString("theme",pref.contains("glass")?(pref.getBoolean("glass",true)?"Glass":"Classic"):"Plum"));secret=pref.getString("pending","");draw();}
+ void notifications(){
+ Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+ LinearLayout panel=box(false);skin(panel,0xffe6f5ff,0xfff4faff);
+ TextView heading=add(panel,label("Notifications"),-1);heading.setTextSize(22);
+ add(panel,label("Optional background alerts use a persistent notification and connect directly to your server."),-1);
+ CheckBox dm=new CheckBox(this),lobby=new CheckBox(this);
+ for(CheckBox v:new CheckBox[]{dm,lobby}){
+  add(panel,v,-1);v.setTypeface(bodyFace);v.setTextColor(studio?ink:0xff204477);v.setMinHeight(dp(48));
+  v.setText(v==dm?"Direct messages":"Lobby");v.setChecked(pref.getBoolean(v==dm?"dmAlerts":"lobbyAlerts",false));
+ }
+ btn(panel,"Save",-1,()->{
+  SharedPreferences.Editor ed=pref.edit();
+  if(!Alerts.enabled(pref))ed.remove("alertCursor");
+  ed.putBoolean("dmAlerts",dm.isChecked()).putBoolean("lobbyAlerts",lobby.isChecked()).apply();d.dismiss();
+  if(Alerts.enabled(pref)&&!Alerts.allowed(this))requestPermissions(new String[]{Alerts.PERM},92);
+  else Alerts.apply(this,pref);
+ });
+ btn(panel,"Cancel",-1,d::dismiss);
+ ScrollView sc=new ScrollView(this);sc.addView(panel);d.setContentView(sc);d.show();
+ d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+ d.getWindow().setLayout(Math.min(dp(390),getResources().getDisplayMetrics().widthPixels-dp(26)),-2);
+ }
+ public void onRequestPermissionsResult(int code,String[] names,int[] results){
+ super.onRequestPermissionsResult(code,names,results);
+ if(code==93&&results.length>0&&results[0]==0&&chat)recordClip();
+ if(code==92){
+ if(!Alerts.allowed(this)){pref.edit().putBoolean("dmAlerts",false).putBoolean("lobbyAlerts",false).apply();Toast.makeText(this,"Allow notifications in Android settings to get alerts.",Toast.LENGTH_LONG).show();}
+ Alerts.apply(this,pref);}
+ }
+ protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);}
+ public void onResume(){super.onResume();if(base.isEmpty())return;live=true;Alerts.visible=true;
+ Alerts.apply(this,pref);String to=getIntent().getStringExtra("conversation");getIntent().removeExtra("conversation");
+ if(!key.isEmpty()&&to!=null&&to.matches("plaza|[a-f0-9]{10}|g[a-f0-9]{9}")&&(!chat||!room.equals(to))){
+ if(chat&&entry!=null&&entry.length()>0)Toast.makeText(this,"Finish your draft before switching chats.",Toast.LENGTH_SHORT).show();
+ else open(to);}
+ tick.run();}
+ public void onPause(){super.onPause();if(recording!=null)recording.dismiss();Alerts.visible=false;live=false;showTyping(false);h.removeCallbacks(tick);}
+ Runnable tick=new Runnable(){public void run(){if(!busy){if(!key.isEmpty())api(obj("op","sync","typing",chat&&System.currentTimeMillis()-typed<3500));else if(!secret.isEmpty())api(obj("op","poll","secret",secret));}if(live)h.postDelayed(this,3000);}};
+ String avatarDraft;
+ ImageView preview;
+ void picture(ImageView img,String raw){
+ img.setImageDrawable(null);
+ if(raw==null||raw.isEmpty())return;
+ try{byte[] bytes=Base64.decode(raw.substring(raw.indexOf(',')+1),Base64.DEFAULT);
+ BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,opt);
+ if(opt.outWidth>1024||opt.outHeight>1024)return;
+ img.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));}catch(Exception ignored){}
+ }
+ void profile(){
+ if(state==null){info.setText("Waiting for your profile…");return;}
+ JSONArray people=state.optJSONArray("people");JSONObject self=null;
+ for(int i=0;i<people.length();i++)if(people.optJSONObject(i).optString("id").equals(state.optString("id")))self=people.optJSONObject(i);
+ if(self==null)return;
+ final JSONObject me=self;
+ Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+ LinearLayout panel=box(false);skin(panel,pixel?side:glass?0xffd6edff:0xffdeded8,pixel?paper:glass?0xfff4fbff:0xffdeded8);
+ TextView heading=add(panel,label("Profile  ·  "+me.optString("name")),-1);heading.setTypeface(glass?Typeface.create(bodyFace,Typeface.BOLD):Typeface.DEFAULT_BOLD);heading.setTextSize(19);
+ avatarDraft=me.optString("avatar");preview=add(panel,new ImageView(this),-1);preview.getLayoutParams().height=dp(90);picture(preview,avatarDraft);
+ LinearLayout tools=add(panel,box(true),-1);
+ btn(tools,"Choose photo",0,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),3));
+ btn(tools,"Remove",0,()->{avatarDraft="";picture(preview,"");});
+ add(panel,label("Away message"),-1);
+ EditText away=add(panel,field("Leave blank for online"),-1);away.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(60)});away.setText(me.optString("away"));
+ LinearLayout actions=add(panel,box(true),-1);
+ btn(actions,"Cancel",0,d::dismiss);
+ btn(actions,"Save",0,()->{if(busy){Toast.makeText(this,"Connecting… Tap Save again shortly",Toast.LENGTH_SHORT).show();return;}api(obj("op","profile","name",me.optString("name"),"away",away.getText().toString().trim(),"avatar",avatarDraft,"color",me.optInt("color")));d.dismiss();});
+ ScrollView wrap=new ScrollView(this);wrap.addView(panel);d.setContentView(wrap);d.show();d.getWindow().setLayout(Math.min(dp(420),getResources().getDisplayMetrics().widthPixels-dp(26)),-2);
+ }
+ void selectPhoto(Uri uri){
+ try{
+ BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+ try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opt);}
+ if(opt.outWidth<1||opt.outHeight<1)throw new IOException();
+ opt.inJustDecodeBounds=false;opt.inSampleSize=1;
+ while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>768)opt.inSampleSize*=2;
+ Bitmap src;try(InputStream in=getContentResolver().openInputStream(uri)){src=BitmapFactory.decodeStream(in,null,opt);}
+ Bitmap square=android.media.ThumbnailUtils.extractThumbnail(src,96,96);
+ ByteArrayOutputStream bytes=new ByteArrayOutputStream();square.compress(Bitmap.CompressFormat.JPEG,85,bytes);
+ avatarDraft="data:image/jpeg;base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);picture(preview,avatarDraft);
+ }catch(Exception e){Toast.makeText(this,"Choose a readable photo",Toast.LENGTH_SHORT).show();}
+ }
+ boolean bubbles(){return glass&&chat;}
+ void flat(View v,int color,int radius){
+  GradientDrawable shape=new GradientDrawable();shape.setColor(color);shape.setCornerRadius(dp(radius));
+  v.setBackground(shape);v.setClipToOutline(true);
+ }
+ void headerAction(TextView v){
+  v.setBackground(null);v.setTextColor(-1);v.setTextSize(24);v.setMinWidth(dp(40));v.setPadding(0,0,0,0);
+ }
+ TextView bubble(JSONObject m,String name,JSONObject person,boolean mine,String file,Map<String,Bitmap> cache){
+  String id=m.optString("author");
+  int[] colors={0xffffcede,0xffffd5b0,0xffffe3a2,0xffb8f1db,0xffc5e4ff,0xffe5dbff};
+  int idx=m.optInt("color",4);if(idx==4||idx<0||idx>=6)idx=Math.floorMod(id.hashCode(),colors.length);
+  int tint=plum?new int[]{0xfffce2d9,0xfff9dfcb,0xffffedbe,0xffe0ede3,0xffd9eaf9,0xffe9dff7}[idx]:colors[idx];
+  LinearLayout row=add(list,box(true),-1);row.setGravity(Gravity.TOP);
+  if(!mine){
+   FrameLayout av=add(row,new FrameLayout(this),dp(42));av.getLayoutParams().height=dp(42);
+   ((LinearLayout.LayoutParams)av.getLayoutParams()).topMargin=dp(plum?1:26);
+   TextView initial=label(name.isEmpty()?"?":name.substring(0,name.offsetByCodePoints(0,1)).toUpperCase(Locale.US));
+   if(plum){initial.setTypeface(wordmark);flush(av);}initial.setGravity(17);initial.setTextSize(19);flat(initial,tint,20);av.addView(initial,dp(38),dp(38));
+   if(person!=null){
+    String raw=person.optString("avatar","");
+    if(!raw.isEmpty()){
+     ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+     if(!cache.containsKey(id)){picture(img,raw);cache.put(id,img.getDrawable() instanceof BitmapDrawable?((BitmapDrawable)img.getDrawable()).getBitmap():null);}
+     Bitmap bitmap=cache.get(id);if(bitmap!=null){img.setImageBitmap(bitmap);flat(img,tint,20);av.addView(img,dp(38),dp(38));}
+    }
+    if(person.optString("status").equals("online")){
+     View dot=new View(this);flat(dot,0xff249868,6);av.addView(dot,new FrameLayout.LayoutParams(dp(11),dp(11),Gravity.BOTTOM|Gravity.RIGHT));
+    }
+   }
+  }
+  LinearLayout column=add(row,box(false),0);column.setGravity(mine?Gravity.RIGHT:Gravity.LEFT);
+  String clock=android.text.format.DateFormat.getTimeFormat(this).format(new Date(m.optLong("stamp")*1000L));
+  TextView meta=add(column,label((mine?"You":name)+"   ·   "+clock),-2);meta.setTextSize(14);meta.setTextColor(0xff586d89);
+  String msg=m.optString("body");if(!file.isEmpty()&&!"photo".equals(m.optString("kind")))msg+=(msg.isEmpty()?"":"\n")+"↓ "+m.optString("filename");
+  TextView bubble=add(column,label(msg),-2);if(msg.isEmpty()&&"photo".equals(m.optString("kind")))bubble.setVisibility(View.GONE);bubble.setMaxWidth(dp(286));bubble.setTextSize(17);
+  flat(bubble,mine?(plum?accent:0xff2956a4):tint,18);bubble.setTextColor(mine?-1:plum?ink:0xff19365b);bubble.setPadding(dp(16),dp(11),dp(16),dp(12));
+  if(plum){
+   flush(column);flush(meta);flush(bubble);
+   meta.setTextSize(13);meta.setTextColor(ink);meta.setPadding(0,0,0,dp(4));
+   String stamp=new java.text.SimpleDateFormat("h:mm",Locale.US).format(new Date(m.optLong("stamp")*1000L));
+   String author=mine?"You":name;
+   android.text.SpannableString by=new android.text.SpannableString(author+"   "+stamp);
+   by.setSpan(new android.text.style.ForegroundColorSpan(faded()),author.length(),by.length(),33);
+   by.setSpan(new android.text.style.RelativeSizeSpan(.84f),author.length(),by.length(),33);meta.setText(by);
+   bubble.setTextSize(16);bubble.setPadding(dp(13),dp(10),dp(13),dp(10));
+   float a=dp(17),b=dp(4);bubble.setClipToOutline(false);
+   ((GradientDrawable)bubble.getBackground()).setCornerRadii(new float[]{mine?a:b,mine?a:b,mine?b:a,mine?b:a,a,a,a,a});
+  }
+  return bubble;
+ }
+void wallChoices(String id,boolean mine){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  LinearLayout panel=box(false);skin(panel,0xffdeefff,0xfff5faff);
+  TextView head=add(panel,label("Chat background"),-1);head.setGravity(17);head.setTypeface(lobbyFace);
+  java.util.LinkedHashMap<String,String> options=new java.util.LinkedHashMap<>();
+  boolean owner=state!=null&&state.optBoolean("owner"),offered=state!=null&&state.optBoolean("offered");
+  if(!id.isEmpty()){
+   options.put("Use this photo for me","paper "+id);
+   if(owner&&mine)options.put("Offer this photo to this chat","sharewall "+id);
+  }else add(panel,label("Hold a chat photo to choose it."),-1);
+  if(offered)options.put("Use shared photo","followwall");
+  if(owner&&offered)options.put("Stop sharing","unsharewall");
+  for(String name:new String[]{"Mint","Peach","Sky","Lilac","Off"})options.put(name,"wall "+name.toLowerCase(java.util.Locale.ROOT));
+  for(String name:options.keySet())btn(panel,name,-1,()->{d.dismiss();api(obj("op","send","text","/"+options.get(name)));});
+  btn(panel,"Cancel",-1,d::dismiss);ScrollView sc=new ScrollView(this);sc.addView(panel);d.setContentView(sc);d.show();
+ }
+ String loadingPaper="";
+ void showPaper(String id){
+  if(id.isEmpty())return;
+  Bitmap pic=pics.get(id);
+  if(pic!=null){
+   android.graphics.drawable.BitmapDrawable bg=new android.graphics.drawable.BitmapDrawable(getResources(),pic){
+    public void draw(Canvas canvas){
+     Rect r=getBounds();float scale=Math.max(r.width()/(float)pic.getWidth(),r.height()/(float)pic.getHeight());
+     float w=pic.getWidth()*scale,h=pic.getHeight()*scale;
+     canvas.save();canvas.clipRect(r);canvas.drawBitmap(pic,null,new RectF(r.centerX()-w/2,r.centerY()-h/2,r.centerX()+w/2,r.centerY()+h/2),getPaint());canvas.restore();
+    }
+   };
+   scroll.setBackground(bg);return;
+  }
+  if(loadingPaper.equals(id))return;
+  loadingPaper=id;photoWorkers.execute(()->{
+   try{byte[] bytes=read(connect("preview/"+id).getInputStream());Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bmp!=null)pics.put(id,bmp);}catch(Exception ignored){}
+   runOnUiThread(()->{if(id.equals(loadingPaper))loadingPaper="";if(chat&&state!=null&&id.equals(state.optString("paper"))&&pics.get(id)!=null)showPaper(id);});
+  });
+ }
+ void tools(){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  LinearLayout panel=box(false);skin(panel,0xffdeefff,0xfff5faff);
+  TextView heading=add(panel,label("Messenger tools"),-1);heading.setGravity(17);heading.setTextSize(23);heading.setTypeface(lobbyFace);
+  btn(panel,"Attach photo or file",-1,()->{d.dismiss();startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),1);});
+  btn(panel,"Chat background",-1,()->{d.dismiss();wallChoices("",false);});
+  btn(panel,"Record a voice clip",-1,()->{d.dismiss();recordClip();});
+  for(String pair:new String[]{"Command guide|/help","Send a wink|/wink heart","Nudge|/nudge","Search this chat|/find ","Older messages|/older","Back to live chat|/live","New private room|/room ","Invite a buddy|/invitebuddy ","Room members|/members","Message style|/style bold plum","Set away|/away ","Away auto reply|/reply ","Back online|/back","Now playing|/playing ","Go invisible|/invisible on","Buddy group|/group ","Collapse group|/fold ","Expand group|/unfold ","Buddy sounds|/sounds on","Watch this buddy|/watch on","Save last photo as emoticon|/stamp ","Send saved emoticon|/use "}){
+   int split=pair.indexOf('|');
+   btn(panel,pair.substring(0,split),-1,()->{
+    if(entry.length()>0){Toast.makeText(this,"Finish your draft first",Toast.LENGTH_SHORT).show();return;}
+    d.dismiss();entry.setText(pair.substring(split+1));entry.setSelection(entry.length());entry.requestFocus();
+    ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(entry,0);
+   });
+  }
+  ScrollView sc=new ScrollView(this);sc.addView(panel);d.setContentView(sc);d.show();
+  d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+  d.getWindow().setLayout(Math.min(dp(380),getResources().getDisplayMetrics().widthPixels-dp(24)),(int)(getResources().getDisplayMetrics().heightPixels*.78));
+ }
+ android.media.MediaRecorder mic;File voice;Dialog recording;
+ void recordClip(){
+  if(checkSelfPermission("android.permission.RECORD_AUDIO")!=0){requestPermissions(new String[]{"android.permission.RECORD_AUDIO"},93);return;}
+  try{
+   voice=File.createTempFile("voice",".m4a",getCacheDir());
+   mic=new android.media.MediaRecorder();mic.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+   mic.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);mic.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+   mic.setAudioSamplingRate(44100);mic.setAudioEncodingBitRate(64000);mic.setOutputFile(voice.getPath());mic.prepare();mic.start();
+   recording=new Dialog(this);recording.requestWindowFeature(Window.FEATURE_NO_TITLE);
+   LinearLayout l=box(false);skin(l,0xffdbeaff,-1);
+   TextView status=add(l,label("Recording  •  30 seconds max"),-1);
+   android.media.MediaRecorder current=mic;
+   Runnable stop=()->{if(mic!=current)return;
+    try{current.stop();status.setText("Ready to send");}catch(Exception e){status.setText("Clip too short");voice.delete();}
+    current.release();mic=null;};
+   btn(l,"Stop recording",-1,stop);h.postDelayed(stop,30000);
+   btn(l,"Send clip",-1,()->{
+    if(busy){status.setText("Connecting… Tap Send again");return;}
+    stop.run();
+    if(voice.length()>0)try{api(obj("op","send","filename","Voice.m4a","file",Base64.encodeToString(read(new FileInputStream(voice)),Base64.NO_WRAP)));}catch(Exception e){status.setText("Recording failed");return;}
+    recording.dismiss();
+   });
+   btn(l,"Cancel",-1,()->recording.dismiss());
+   recording.setOnDismissListener(d->{h.removeCallbacks(stop);stop.run();voice.delete();recording=null;});
+   recording.setContentView(l);recording.show();
+  }catch(Exception e){if(mic!=null)mic.release();mic=null;if(voice!=null)voice.delete();Toast.makeText(this,"Microphone unavailable",Toast.LENGTH_SHORT).show();}
+ }
+ void listenClip(String id){
+  photoWorkers.execute(()->{try{
+   byte[] bytes=read(connect("file/"+id).getInputStream());
+   File clip=File.createTempFile("listen",".audio",getCacheDir());
+   try(FileOutputStream out=new FileOutputStream(clip)){out.write(bytes);}
+   h.post(()->{try{if(!live)return;if(player!=null)player.release();player=new android.media.MediaPlayer();
+    player.setDataSource(clip.getPath());player.setOnPreparedListener(p->{if(live)p.start();});player.prepareAsync();
+   }catch(Exception e){Toast.makeText(this,"Cannot play clip",Toast.LENGTH_SHORT).show();}finally{clip.delete();}});
+  }catch(Exception e){h.post(()->Toast.makeText(this,"Clip unavailable",Toast.LENGTH_SHORT).show());}});
+ }
+ int effectSeq=-1;String effectRoom="";
+ void retro(JSONObject j,JSONArray messages){
+  String wall=j.optString("wall");
+  int bg=wall.equals("sky")?0xffe2f0ff:wall.equals("mint")?0xffe1faef:wall.equals("peach")?0xffffebda:wall.equals("lilac")?0xffeee4ff:0;
+  if(chat&&bg!=0&&!night)flat(scroll,bg,18);
+  else if(chat&&bubbles())scroll.setBackground(null);
+  else if(chat)skin(scroll,pixel?paper:-1,pixel?paper:-1);
+  if(chat)showPaper(j.optString("paper"));
+  JSONArray changes=j.optJSONArray("changes");
+  if(changes!=null&&changes.length()>0&&live){
+   JSONObject p=changes.optJSONObject(0);boolean on=p.optBoolean("online");
+   sound(on?"received":"typing");Toast.makeText(this,p.optString("name")+(on?" signed on":" signed off"),Toast.LENGTH_SHORT).show();
+  }
+  if(!chat||j.optBoolean("history")){effectRoom="";return;}
+  for(int i=messages.length()-1;i>=0;i--){
+   JSONObject m=messages.optJSONObject(i);int seq=m.optInt("seq");if(seq<=0)continue;
+   if(effectRoom.equals(room)&&seq>effectSeq&&live){
+    if(m.optString("kind").equals("nudge"))android.animation.ObjectAnimator.ofFloat(scroll,"translationX",0,-14,14,-12,12,0).setDuration(360).start();
+    if(m.optString("kind").equals("wink")){
+     String body=m.optString("body");TextView v=label(body.equals("<3")?"❤️":body.equals("Wave!")?"👋":"⭐");
+     v.setTextSize(78);v.setGravity(17);FrameLayout frame=findViewById(android.R.id.content);
+     frame.addView(v,new FrameLayout.LayoutParams(-2,-2,17));v.setScaleX(.1f);v.setScaleY(.1f);
+     v.animate().scaleX(1).scaleY(1).rotation(360).setDuration(550).start();
+     h.postDelayed(()->v.animate().alpha(0).setDuration(300).withEndAction(()->frame.removeView(v)).start(),1200);
+    }
+   }
+   effectSeq=seq;effectRoom=room;return;
+  }
+  effectRoom=room;effectSeq=0;
+ }
+ void lettering(TextView t,JSONObject m,boolean mine){
+  String s=m.optString("style");if(s.isEmpty())return;
+  Typeface type=s.contains("mono")?Typeface.MONOSPACE:s.contains("serif")?Typeface.SERIF:t.getTypeface();
+  t.setTypeface(type,(s.contains("bold")?1:0)|(s.contains("italic")?2:0));
+  if(s.contains("underline"))t.setPaintFlags(t.getPaintFlags()|Paint.UNDERLINE_TEXT_FLAG);
+  if(night||plum&&mine)return;if(s.contains("plum"))t.setTextColor(mine&&glass?0xffffdbf6:0xff70245b);
+  if(s.contains("forest"))t.setTextColor(mine&&glass?0xffc1ffdf:0xff125746);
+  if(s.contains("navy"))t.setTextColor(mine&&glass?0xffe0efff:0xff183d73);
+ }
+
+ void settingsLogo(LinearLayout top){
+  ImageView pigeon=add(top,new ImageView(this),dp(48));pigeon.getLayoutParams().height=dp(48);
+  pigeon.setPadding(dp(4),dp(4),dp(4),dp(4));Bitmap source=BitmapFactory.decodeResource(getResources(),getApplicationInfo().icon);
+  int edge=dp(40);
+  Bitmap badge=Bitmap.createBitmap(edge,edge,Bitmap.Config.ARGB_8888);
+  BitmapShader photo=new BitmapShader(source,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
+  Matrix scale=new Matrix();scale.setScale(edge*1.05f/source.getWidth(),edge*1.05f/source.getHeight());
+  scale.postTranslate(-edge*.025f,-edge*.025f);photo.setLocalMatrix(scale);
+  Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);paint.setShader(photo);
+  new Canvas(badge).drawRoundRect(0,0,edge,edge,edge*.28f,edge*.28f,paint);
+  pigeon.setImageBitmap(badge);
+  pigeon.setContentDescription("Settings");pigeon.setTooltipText("Settings");pigeon.setFocusable(true);
+  pigeon.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x88ffffff),null,new android.graphics.drawable.InsetDrawable(new BitmapDrawable(getResources(),badge),dp(4))));
+  pigeon.setOnClickListener(v->settings(false));
+ }
+ <T extends View>T flush(T v){((LinearLayout.LayoutParams)v.getLayoutParams()).setMargins(0,0,0,0);return v;}
+ int faded(){return night?0xffbbc4ce:fern?0xff617562:0xff79677f;}
+ View icon(LinearLayout parent,String name,int width,Runnable action){
+  View v=new View(this){
+   protected void onDraw(Canvas c){
+    super.onDraw(c);c.translate(getWidth()/2f,getHeight()/2f);
+    float unit=getResources().getDisplayMetrics().density;c.scale(unit,unit);
+    Paint p=new Paint(1);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeWidth(1.65f);
+    p.setColor(name.equals("Send")?contrast:ink);
+    switch(name){
+    case "Back": c.drawLines(new float[]{3,-7,-4,0,-4,0,3,7},p);break;
+    case "Buddies":c.drawCircle(-3,-4,3,p);c.drawArc(-10,1,4,12,180,180,false,p);c.drawArc(0,-7,7,-1,-70,140,false,p);c.drawArc(0,1,10,12,-75,75,false,p);break;
+    case "Send":c.drawLines(new float[]{-8,0,8,0,8,0,2,-6,8,0,2,6},p);break;
+    case "Attach":c.rotate(43);c.drawArc(-5,-10,5,0,180,180,false,p);c.drawLine(-5,-5,-5,6,p);c.drawLine(5,-5,5,5,p);c.drawArc(-5,2,3,10,0,180,false,p);c.drawLine(3,6,3,-4,p);c.drawArc(-2,-6,3,-1,180,180,false,p);c.drawLine(-2,-4,-2,5,p);break;
+    case "Smileys":c.drawCircle(0,0,8,p);c.drawArc(-4,-3,4,4,15,150,false,p);c.drawPoint(-3,-2,p);c.drawPoint(3,-2,p);break;
+    case "Nudge":Path path=new Path();path.moveTo(2,-8);path.lineTo(-6,1);path.lineTo(-1,1);path.lineTo(-2,8);path.lineTo(6,-2);path.lineTo(1,-2);path.close();c.drawPath(path,p);break;
+    default:p.setStyle(Paint.Style.FILL);for(int i=-1;i<2;i++)c.drawCircle(i*7,0,2,p);
+    }
+   }
+  };
+  flush(add(parent,v,dp(width)));v.getLayoutParams().height=dp(46);v.setContentDescription(name);v.setTooltipText(name);v.setOnClickListener(x->action.run());v.setFocusable(true);
+  v.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888),null,new ColorDrawable(-1)));return v;
+ }
+ void divider(LinearLayout target){
+  View v=flush(add(target,new View(this),-1));v.getLayoutParams().height=dp(1);v.setBackgroundColor(night?0xff414953:fern?0xffc4d3bf:0xffe8dce5);
+ }
+ void studioChat(){
+  root.setBackgroundColor(paper);
+  root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
+  root.requestApplyInsets();
+  LinearLayout top=flush(add(root,box(true),-1));top.setBackgroundColor(bar);
+  icon(top,"Back",48,this::onBackPressed);
+  LinearLayout brand=flush(add(top,box(true),0));brand.setGravity(Gravity.CENTER);
+  settingsLogo(brand);ImageView bird=(ImageView)brand.getChildAt(0);flush(bird);bird.getLayoutParams().width=bird.getLayoutParams().height=dp(36);
+  TextView logo=add(brand,label("Pidge"),-2);logo.setTypeface(wordmark);logo.setTextSize(23);logo.setTextColor(night?accent:ink);logo.setOnClickListener(v->settings(false));
+  icon(top,"Buddies",48,()->{if(entry.length()>0){Toast.makeText(this,"Finish your draft first.",0).show();return;}chat=false;draw();find.requestFocus();});
+  divider(root);
+  LinearLayout roomBar=flush(add(root,box(true),-1));roomBar.setBackgroundColor(fern?side:paper);
+  flush(add(roomBar,new Space(this),dp(48)));
+  LinearLayout titles=flush(add(roomBar,box(false),0));titles.setPadding(0,dp(5),0,dp(6));
+  title=flush(add(titles,label(room.equals("plaza")?"Lobby":""),-1));title.setGravity(17);title.setTypeface(lobbyFace);title.setTextSize(21);title.setSingleLine();title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  info=flush(add(titles,label(""),-1));info.setGravity(17);info.setTextSize(12);info.setSingleLine();info.setTextColor(faded());if(night)info.setTypeface(clockFace);
+  icon(roomBar,"Messenger tools",48,this::tools);divider(root);
+  clear=null;
+  if(room.equals("plaza")){
+   clear=label("Clear Lobby");clear.setEnabled(false);
+   clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Clear Lobby?").setMessage("Permanently delete all public messages and files for everyone? Private chats will stay intact.").setNegativeButton("Cancel",null).setPositiveButton("Clear Lobby",(d,w)->{if(chat&&room.equals("plaza"))api(obj("op","clear","to","plaza","confirm",true));}).show());
+  }
+  scroll=flush(add(root,new ScrollView(this),0));scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(true);
+  list=box(false);list.setGravity(Gravity.BOTTOM);list.setPadding(dp(13),dp(10),dp(13),dp(6));scroll.addView(list);
+  pill=label("");pill.setTextSize(13);pill.setTextColor(fern?accent:faded());pill.setVisibility(View.GONE);
+  LinearLayout foot=flush(add(root,box(true),-1));foot.setPadding(dp(10),dp(4),dp(10),dp(10));
+  LinearLayout field=flush(add(foot,box(true),0));flat(field,side,plum?16:5);
+  ((GradientDrawable)field.getBackground()).setStroke(dp(1),night?0xff414953:fern?0xffa0b69a:0xffe1d3df);
+  icon(field,"Attach",39,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),1));
+  entry=flush(add(field,field("Write a message…"),0));entry.setBackground(null);entry.setPadding(0,0,0,0);entry.setTextSize(15);entry.setHintTextColor(faded());entry.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);watch(entry,false);
+  icon(field,"Smileys",35,()->{
+   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout choices=box(true);choices.setBackgroundColor(paper);
+   for(String s:new String[]{"🙂","😂","♥","👍","🐦"})btn(choices,s,-2,()->{int a=Math.max(0,entry.getSelectionStart()),b=Math.max(0,entry.getSelectionEnd());entry.getText().replace(Math.min(a,b),Math.max(a,b),s);d.dismiss();});
+   d.setContentView(choices);d.show();
+  });
+  icon(field,"Nudge",36,()->api(obj("op","nudge")));
+  flush(add(foot,new Space(this),dp(7)));
+  View send=icon(foot,"Send",48,()->{String s=entry.getText().toString();if(!s.trim().isEmpty())api(obj("op","send","text",s));});flat(send,accent,plum?16:5);
+  entry.setOnEditorActionListener((v,i,e)->{if(e==null||e.getAction()==KeyEvent.ACTION_DOWN)send.performClick();return true;});
+  if(state!=null)render(state);
+ }
+ void dayRule(String day){
+  LinearLayout row=add(list,box(true),-1);row.setGravity(17);
+  for(int i=0;i<2;i++){
+   if(i==1){TextView t=add(row,label(day),-2);t.setPadding(dp(8),0,dp(8),0);t.setTextSize(12);t.setTextColor(faded());if(night)t.setTypeface(clockFace);}
+   View line=add(row,new View(this),night?0:dp(53));line.getLayoutParams().height=dp(1);line.setBackgroundColor(night?0xff46525c:0xffe2dce1);
+  }
+ }
+ void draw(){
+ showTyping(false);pill=null;entry=null;find=null;last="";root=box(false);root.setPadding(dp(8),dp(8),dp(8),dp(8));root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,glass?new int[]{0xff8ecaf0,0xffeaf9ff,0xffabcde6}:new int[]{0xffcecec7,0xffcecec7}));
+ if(pixel||studio)root.setBackgroundColor(side);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(8),dp(8)+i.getSystemWindowInsetTop(),dp(8),dp(8)+i.getSystemWindowInsetBottom());return i;});setContentView(root);
+ if(studio&&chat&&!key.isEmpty()){studioChat();return;}
+ LinearLayout top=add(root,box(true),-1);skin(top,glass?0xff204477:0xff000080,glass?0xff204477:0xff153d94);
+ if(pixel)skin(top,bar,bar);
+ if(bubbles()){root.setBackgroundColor(studio?bar:0xff19365b);top.setBackground(null);top.setPadding(0,0,0,0);}
+ if(chat){
+  TextView back=btn(top,"‹",dp(48),()->{chat=false;draw();});back.setContentDescription("Back");headerAction(back);
+  back.setMinHeight(dp(48));if(pocket||studio)back.setTextColor(ink);
+ }else{
+  settingsLogo(top);
+ }
+ LinearLayout titles=add(top,box(false),0);
+ title=add(titles,label(chat?"Lobby":"Pidge"),-1);title.setTextColor(night?accent:studio||pocket?ink:-1);
+ title.setGravity(Gravity.CENTER);title.setSingleLine();title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+ boolean lobby=chat&&room.equals("plaza");
+ title.setTypeface(lobby?lobbyFace:pixel?dot:glass?wordmark:Typeface.DEFAULT_BOLD);
+ title.setTextSize(lobby?26:pixel?18:chat?22:26);
+ if(chat&&room.equals("plaza")){
+ clear=btn(top,"⋯",-2,()->new AlertDialog.Builder(this).setTitle("Clear Lobby?").setMessage("Permanently delete all public messages and files for everyone? Private chats will stay intact.").setNegativeButton("Cancel",null).setPositiveButton("Clear Lobby",(d,w)->{if(chat&&room.equals("plaza"))api(obj("op","clear","to","plaza","confirm",true));}).show());
+ clear.setContentDescription("Clear Lobby");clear.setVisibility(View.GONE);
+ }else clear=null;
+ if(chat)settingsLogo(top);
+ else{add(top,new Space(this),dp(48));title.setOnClickListener(v->settings(false));}
+ if(clear!=null)clear.setEnabled(false);
+ info=add(bubbles()?titles:root,label(""),-1);info.setGravity(Gravity.CENTER);
+ if(bubbles()){info.setTextSize(14);info.setTextColor(studio?ink:0xffb8f1db);info.setSingleLine();}
+ if(key.isEmpty()){
+ ImageView logo=new ImageView(this);logo.setImageResource(getApplicationInfo().icon);add(root,logo,-1).getLayoutParams().height=dp(96);
+ entry=add(root,field("Screen name"),-1);btn(root,"Create an account",-1,()->request(false));btn(root,"Link an existing account",-1,()->request(true));info.setText(secret.isEmpty()?"Choose a name, up to 16 characters.":"Checking for approval…");return;}
+ if(!chat){find=add(root,field("Find a buddy..."),-1);watch(find,true);LinearLayout actions=add(root,box(true),-1);btn(actions,"Profile",0,this::profile);btn(actions,"Lobby",0,()->open("plaza"));}
+ LinearLayout surface=root;
+ if(bubbles()){surface=add(root,box(false),0);flat(surface,studio?paper:0xfff6faff,studio&&!plum?3:23);surface.setPadding(dp(4),dp(8),dp(4),dp(6));}
+ scroll=add(surface,new ScrollView(this),0);skin(scroll,-1,glass?0xfff6f8ff:-1);if(pixel)skin(scroll,paper,paper);scroll.setVerticalScrollBarEnabled(true);scroll.setScrollbarFadingEnabled(false);list=box(false);scroll.addView(list);if(bubbles()){scroll.setBackground(null);scroll.setPadding(0,0,0,0);}
+ if(chat){pill=label("");skin(pill,pocket?bar:0xffc4e9fa,pocket?bar:0xffc4e9fa);
+ ((GradientDrawable)pill.getBackground()).setCornerRadius(dp(18));if(studio){flat(pill,side,plum?16:4);pill.setTextColor(ink);}pill.setTypeface(glass?bodyFace:Typeface.MONOSPACE,Typeface.BOLD);pill.setVisibility(View.GONE);
+ LinearLayout bar=add(surface,box(true),-1);TextView attach=btn(bar,"+",-2,this::tools);entry=add(bar,field("Message"),0);watch(entry,false);TextView sendButton=btn(bar,"Send",-2,()->{String s=entry.getText().toString();if(!s.trim().isEmpty())api(obj("op","send","text",s));});if(bubbles()){
+ skin(bar,-1,-1);((GradientDrawable)bar.getBackground()).setCornerRadius(dp(28));bar.setPadding(dp(4),0,dp(4),0);
+ attach.setBackground(null);attach.setTextSize(22);attach.setContentDescription("Messenger tools");entry.setHint("Write a message");entry.setBackground(null);entry.setPadding(0,0,0,0);
+ if(studio){flat(bar,side,plum?16:4);attach.setTextColor(ink);entry.setHintTextColor(night?0xffabb5be:0xff706075);}flat(sendButton,studio?accent:0xff19365b,studio?plum?16:4:23);sendButton.setMinWidth(dp(74));sendButton.setTextColor(studio?contrast:-1);}entry.setOnEditorActionListener((v,i,e)->{bar.getChildAt(2).performClick();return true;});}
+ if(state!=null)render(state);
+ }
+ void watch(EditText e,boolean filter){e.addTextChangedListener(new android.text.TextWatcher(){public void afterTextChanged(android.text.Editable x){if(filter&&state!=null){last="";render(state);}else typed=x.length()>0?System.currentTimeMillis():0;}public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}});}
+ void open(String id){typed=0;seen=-1;wasTyping=false;room=id;chat=true;state=null;draw();api(obj("op","sync"));}
+ public void onBackPressed(){if(chat){chat=false;draw();}else super.onBackPressed();}
+ void request(boolean existing){if(busy)return;byte[] b=new byte[32];new java.security.SecureRandom().nextBytes(b);StringBuilder t=new StringBuilder();for(byte x:b)t.append(String.format("%02x",x));api(obj("op","request","name",entry.getText().toString().trim(),"secret",t.toString(),"existing",existing));}
+ void api(JSONObject q){
+ if(busy){if(!q.optString("op").equals("sync"))info.setText("Still connecting. Try again in a moment.");return;}
+ busy=true;String target=room;try{if(!q.has("to"))q.put("to",target);}catch(Exception ignored){}
+ new Thread(()->{try{
+ HttpURLConnection c=connect("api");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(q.toString().getBytes("UTF-8"));}
+ int status=c.getResponseCode();if(status!=200)throw new IOException(status==409?"Name taken. Try linking instead.":status==410?"Request expired. Try again.":status==404?"Name not found.":status==429?"Please wait a moment.":"Check your input ("+status+")");
+ JSONObject j=new JSONObject(new String(read(c.getInputStream()),"UTF-8"));
+ runOnUiThread(()->{busy=false;if(isDestroyed())return;if(j.has("code")){secret=q.optString("secret");pref.edit().putString("pending",secret).apply();info.setText("Match "+j.optString("code")+" on the approving device.");}
+ else if(j.optBoolean("approved")){key=secret;secret="";pref.edit().putString("key",key).remove("pending").apply();draw();api(obj("op","sync"));}
+ else if(target.equals(room)){if(chat&&q.has("text")&&entry.getText().toString().equals(q.optString("text")))entry.setText("");state=j;render(j);if(q.optString("op").equals("profile"))Toast.makeText(this,"Profile saved",Toast.LENGTH_SHORT).show();if(q.optString("op").equals("buddy"))state=null;}});
+ }catch(Exception e){runOnUiThread(()->{busy=false;showTyping(false);info.setText(e.getMessage());if(String.valueOf(e.getMessage()).startsWith("Request expired")){secret="";pref.edit().remove("pending").apply();}});}}).start();}
+ HttpURLConnection connect(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(base+path).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(20000);if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);return c;}
+ byte[] read(InputStream in)throws Exception{try(InputStream s=in){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] a=new byte[16384];for(int n;(n=s.read(a))!=-1;){if(b.size()+n>8388608)throw new IOException("8 MB maximum");b.write(a,0,n);}return b.toByteArray();}}
+ void render(JSONObject j){
+ JSONArray people=j.optJSONArray("people"),pending=j.optJSONArray("pending"),messages=j.optJSONArray("messages");String me=j.optString("id");HashMap<String,JSONObject> persons=new HashMap<>();int online=0;HashMap<String,String> names=new HashMap<>();StringBuilder stamp=new StringBuilder();
+ for(int i=0;i<people.length();i++){JSONObject p=people.optJSONObject(i);persons.put(p.optString("id"),p);if(p.optString("status").equals("online"))online++;names.put(p.optString("id"),p.optString("name"));stamp.append(p.optString("group")+p.optBoolean("folded"));stamp.append(p.optString("avatar").hashCode());stamp.append(p.optString("name")+p.optString("status")+p.optBoolean("buddy")+p.optString("away"));}
+ title.setText(chat?names.getOrDefault(room,"Lobby"):"Pidge");if(chat&&pixel&&!title.getText().toString().matches("[A-Za-z0-9 .!?_-]+"))title.setTypeface(Typeface.MONOSPACE);info.setText(chat?"Type /nudge to send a buzz":"Signed in as "+names.get(me));
+ if(bubbles())info.setText(room.equals("plaza")?online+" online":persons.containsKey(room)?persons.get(room).optString("status"):"");
+ retro(j,messages);boolean directPlayed=directAudio(j);
+ if(chat){
+ int newest=0;for(int i=0;i<messages.length();i++){JSONObject m=messages.optJSONObject(i);if(!me.equals(m.optString("author")))newest=Math.max(newest,m.optInt("seq"));}
+ JSONArray writers=j.optJSONArray("typing");boolean typing=writers.length()>0;
+ typingCaption=!typing?"":writers.length()==1?writers.optString(0)+" is typing":writers.length()==2?writers.optString(0)+" and "+writers.optString(1)+" are typing":writers.optString(0)+" and "+(writers.length()-1)+" others are typing";
+ if(!directPlayed&&room.equals("plaza")&&seen>=0){if(newest>seen)sound("received");else if(typing&&!wasTyping)sound("typing");}
+ wasTyping=typing;seen=newest;}
+ if(clear!=null){boolean allowed=j.optBoolean("owner")&&messages.length()>0;clear.setEnabled(allowed);clear.setVisibility(View.GONE);} String signature=stamp.toString()+pending+messages+(chat?typingCaption:"");if(signature.equals(last)){if(chat)showTyping(wasTyping);return;}last=signature;
+ boolean follow=list.getHeight()<=scroll.getHeight()+scroll.getScrollY()+dp(60);list.removeAllViews();
+ if(!chat){
+ for(int i=0;i<pending.length();i++){JSONObject p=pending.optJSONObject(i);String code=p.optString("code");btn(list,"Review  ·  "+p.optString("name")+"  "+code,-1,()->new AlertDialog.Builder(this).setMessage((p.optBoolean("device")?"Allow access to your account?":"Add this member?")+" Verify "+code+" first.").setPositiveButton("Approve",(d,w)->api(obj("op","approve","code",code))).setNegativeButton("Deny",(d,w)->api(obj("op","deny","code",code))).show());}
+ for(int pass=0;pass<2;pass++){add(list,label(pass==0?"Buddies":"Directory"),-1).setTypeface(glass?Typeface.create(bodyFace,Typeface.BOLD):Typeface.DEFAULT_BOLD);
+ for(int i=0;i<people.length();i++){JSONObject p=people.optJSONObject(i);String id=p.optString("id"),name=names.get(id);if(!p.optString("group").isEmpty())name=p.optString("group")+" / "+name;if((p.optBoolean("folded")&&find.length()==0)||id.equals(me)||p.optBoolean("buddy")!=(pass==0)||!name.toLowerCase().contains(find.getText().toString().toLowerCase()))continue;
+ LinearLayout row=add(list,box(true),-1);if(!p.optString("avatar").isEmpty()){ImageView photo=add(row,new ImageView(this),dp(40));photo.getLayoutParams().height=dp(40);picture(photo,p.optString("avatar"));}
+ btn(row,name+"  ·  "+p.optString("status")+(p.optString("away").isEmpty()?"":"\n"+p.optString("away")),0,()->open(id));if(pass==1)btn(row,"Add",-2,()->api(obj("op","buddy","to",id)));}}
+ }else{
+ Map<String,Bitmap> portraits=new HashMap<>();String lastDay="";
+ for(int i=0;i<messages.length();i++){JSONObject m=messages.optJSONObject(i);String id=m.optString("author"),file=m.optString("file","");boolean mine=me.equals(id);
+ TextView t;
+ if(studio){long ms=m.optLong("stamp")*1000L;String day=android.text.format.DateUtils.isToday(ms)?"Today":android.text.format.DateFormat.getMediumDateFormat(this).format(new Date(ms));if(!day.equals(lastDay))dayRule(day);lastDay=day;}
+ if(fern||night){
+  String who=mine?"You":names.getOrDefault(id,"Buddy"),when=new java.text.SimpleDateFormat("HH:mm",Locale.US).format(new Date(m.optLong("stamp")*1000L));
+  String body=m.optString("body")+(file.isEmpty()||"photo".equals(m.optString("kind"))?"":"\n↓ "+m.optString("filename"));
+  int[] hues=night?new int[]{0xffff938f,0xff7ed6bc,0xff9ac7ff,0xffdbbafc}:new int[]{0xff8c2f4c,0xff147653,0xff60468b,0xff96502b};
+  int hue=mine?(night?accent:0xff1353a1):hues[Math.floorMod(id.hashCode(),4)];
+  LinearLayout row=add(list,box(true),-1);row.setGravity(Gravity.TOP);
+  if(night){
+   TextView stampLabel=flush(add(row,label(when),dp(48)));stampLabel.setTypeface(clockFace);stampLabel.setTextSize(12);stampLabel.setTextColor(faded());stampLabel.setPadding(0,dp(4),0,0);
+   TextView author=flush(add(row,label(who),dp(72)));author.setTextColor(hue);author.setTypeface(bodyFace,Typeface.BOLD);author.setTextSize(14);author.setPadding(0,dp(2),dp(6),0);
+   t=flush(add(row,label(body),0));t.setTextSize(15);t.setLineSpacing(dp(2),1);row.setPadding(0,dp(5),0,dp(5));
+  }else{
+  t=add(row,label(""),0);t.setTextSize(16);t.setPadding(dp(3),dp(6),dp(3),dp(6));
+  android.text.SpannableString line=new android.text.SpannableString(who+(night?"\n":": ")+body);
+  line.setSpan(new android.text.style.ForegroundColorSpan(hue),0,who.length(),33);
+  line.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,who.length(),33);t.setText(line);
+  TextView timeLabel=add(row,label(when),-2);if(night)timeLabel.setTypeface(clockFace);timeLabel.setTextSize(12);timeLabel.setPadding(dp(4),dp(8),0,0);timeLabel.setAlpha(.78f);}
+ }else if(bubbles()){
+  long ms=m.optLong("stamp")*1000L;String day=android.text.format.DateUtils.isToday(ms)?"Today":android.text.format.DateFormat.getMediumDateFormat(this).format(new Date(ms));
+  if(!day.equals(lastDay)){TextView dayLabel=add(list,label(day),-1);dayLabel.setGravity(17);dayLabel.setTextSize(14);dayLabel.setTextColor(0xff586d89);lastDay=day;}
+  t=bubble(m,names.getOrDefault(id,"Buddy"),persons.get(id),mine,file,portraits);
+ }else{
+ t=add(list,label(names.get(id)+"   "+m.optString("body")+(file.isEmpty()||"photo".equals(m.optString("kind"))?"":"\n↓ "+m.optString("filename"))),-2);((LinearLayout.LayoutParams)t.getLayoutParams()).gravity=mine?Gravity.RIGHT:Gravity.LEFT;t.setMaxWidth(dp(280));int col=mine?0xffc9e7ff:0xffeee7fa;skin(t,glass?col:-1,glass?col:-1);
+ if(pixel){
+ t.setBackground(null);t.setMaxWidth(Integer.MAX_VALUE);t.setPadding(dp(3),dp(3),dp(3),dp(5));
+ t.getLayoutParams().width=-1;
+ String who=names.get(id),when=new java.text.SimpleDateFormat("HH:mm",Locale.US).format(new Date(m.optLong("stamp")*1000L));
+ android.text.SpannableString text=new android.text.SpannableString(who+"  "+when+"\n"+m.optString("body")+(file.isEmpty()||"photo".equals(m.optString("kind"))?"":"\n↓ "+m.optString("filename")));
+ text.setSpan(new android.text.style.ForegroundColorSpan(mine?0xffb93d55:ink),0,who.length(),33);
+ text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,who.length(),33);t.setText(text);
+ if(pocket){View rule=add(list,new View(this),-1);rule.getLayoutParams().height=dp(1);rule.setBackgroundColor(side);}
+ }
+ }
+ lettering(t,m,mine);
+ if(!file.isEmpty()&&"photo".equals(m.optString("kind")))inlinePhoto(file,mine,t);
+ if(!file.isEmpty()&&m.optString("filename").matches("(?i).*\\.(wav|m4a|mp3)"))btn(list,"▶  Play clip",-2,()->listenClip(file));
+ if(!file.isEmpty())t.setOnClickListener(v->{download=file;startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,m.optString("filename")),2);});}
+ showTyping(false);
+ if(wasTyping){add(list,pill,-2);if(plum)((LinearLayout.LayoutParams)pill.getLayoutParams()).leftMargin=dp(45);showTyping(true);}
+ if(follow)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}}
+ protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(result!=RESULT_OK||data==null)return;Uri uri=data.getData();if(r==3){selectPhoto(uri);return;}String target=room;
+ new Thread(()->{try{if(r==1){String name="attachment";try(android.database.Cursor c=getContentResolver().query(uri,null,null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(c.getColumnIndexOrThrow("_display_name"));}
+ JSONObject payload=obj("op","send","filename",name,"file",Base64.encodeToString(read(getContentResolver().openInputStream(uri)),Base64.NO_WRAP));runOnUiThread(()->{if(chat&&room.equals(target))api(payload);});}
+ else{byte[] b=read(connect("file/"+download).getInputStream());try(OutputStream out=getContentResolver().openOutputStream(uri)){out.write(b);}}}catch(Exception e){runOnUiThread(()->info.setText(e.getMessage()));}}).start();}
+}
