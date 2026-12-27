@@ -77,3 +77,9 @@ For console sign-in submit your name and check Requests on the approving device.
 Run `python test_server.py` in the virtual environment for an isolated two-user test. The clients use the /pidge/api and /pidge/console endpoints. Native build scripts record the development toolchain paths and require adjustment on other machines. Android uses Gradle 8.13, JDK 17, SDK 36 and separate signing. The phone and Retroid projects are in android/phone and android/retroid. Windows uses desktop/build.ps1. The console scripts use devkitPro or VitaSDK and mbedTLS 3.6.8 where applicable.
 
 See android/assets/Pigeon-Credits.txt and the adjacent font licenses. Keep third-party notices with redistributed software.
+
+### Windows smileys
+
+Click Smileys or press Ctrl+E in a conversation. Choose a face with the mouse, or use arrows and Enter. Esc closes the grid. The picker inserts Unicode into your draft. Other devices display the characters supported by their own fonts.
+
+[Twemoji 14.0.2](https://github.com/twitter/twemoji/tree/v14.0.2/assets/72x72) graphics by Twitter and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original PNG files are bundled for offline use.

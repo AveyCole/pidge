@@ -200,7 +200,7 @@ partial class Pidge {
   ((Input)entry).Hint="Write a message…";((Input)entry).HintColor=dim;
   entry.TextChanged+=(s,e)=>{fitEntry();entry.Invalidate();};
   entry.KeyUp+=(s,e)=>fitEntry();composer.Resize+=(s,e)=>fitEntry();
-  var smile=tool("Smileys",()=>pop(entry,":)",":D",";)","<3","♥","★","🐦","😂","👍"),(w,h)=>Box(123,h-143,79,31));
+  var smile=tool("Smileys",ShowSmileys,(w,h)=>Box(123,h-143,79,31));
   if(!fern){
    foreach(var btn in new[]{attachBtn,nudgeBtn,smile}){composer.Controls.Add(btn);btn.BackColor=field;}
   }else{

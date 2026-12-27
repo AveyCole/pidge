@@ -141,6 +141,7 @@ partial class Pidge:Form{
  else{FormBorderStyle=custom?FormBorderStyle.None:FormBorderStyle.Sizable;full=false;Bounds=previous;WindowState=previousState;arrange();}
  }
  protected override bool ProcessCmdKey(ref Message m,Keys k){
+ if(k==(Keys.Control|Keys.E)&&!String.IsNullOrEmpty(key)){ShowSmileys();return true;}
  if(k==Keys.Escape&&log!=null&&log.expanded!=null){log.ClosePhoto();return true;}
  if(k==Keys.F11||(full&&k==Keys.Escape)){fullscreen();return true;}return base.ProcessCmdKey(ref m,k);}
  protected override void OnResize(EventArgs e){base.OnResize(e);arrange();}
@@ -217,7 +218,9 @@ partial class Pidge:Form{
  button("Add selected buddy",14,476,197,()=>{var r=pals.SelectedItem as R;if(custom&&(r==null||r.buddy)){search.Focus();search.SelectAll();info.Text="Find a buddy, select their name, then add them.";return;}if(r!=null)call(new{op="buddy",to=r.id});});
  log=put(new Conversation(this){Font=studio?face(bodyIndex,12):glass?face(pairing*2+1,12):new Font(pixel?"Consolas":"Verdana",11)},222,66,618,311);
  if(!studio)rounded(log,fern||night?3:18);log.ContextMenuStrip=attachmentMenu;
- button("Attach",746,386,94,attach);button("Nudge",746,431,94,()=>call(new{op="nudge",to=room}));
+ var attachAction=button("Attach",746,386,94,attach);
+ var nudgeAction=button("Nudge",746,431,94,()=>call(new{op="nudge",to=room}));
+ if(!studio){attachAction.Height=28;nudgeAction.SetBounds(746,418,94,28);button("Smileys",746,450,94,ShowSmileys).Height=28;}
  composer=put(new Panel{BackColor=pixel||studio?paper:Color.White},222,386,514,124);
  if(!fern)rounded(composer,night?5:plum?16:18);
  entry=new Input{Multiline=true,MaxLength=800,ScrollBars=ScrollBars.None,BorderStyle=BorderStyle.None,
@@ -226,7 +229,7 @@ partial class Pidge:Form{
  var draftRail=new DraftRail(this,entry){Bounds=new Rectangle(494,8,16,108),Anchor=AnchorStyles.Right|AnchorStyles.Top|AnchorStyles.Bottom};
  composer.Controls.Add(draftRail);composer.Click+=(s,e)=>entry.Focus();
  entry.HandleCreated+=draftRail.Sync;entry.TextChanged+=(s,e)=>{typed=DateTime.Now;if(entry.TextLength==1&&!busy){timer.Stop();timer.Interval=200;timer.Start();}};entry.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter&&!e.Shift){e.SuppressKeyPress=true;send();}};
- button("Send",746,476,94,send);}
+ var sendAction=button("Send",746,476,94,send);if(!studio)sendAction.SetBounds(746,482,94,28);}
  decorate();styleStudio();if(!login&&data!=null)render(data);ResumeLayout();if(!login){foreach(Control c in Controls)original[c]=c.Bounds;}laying=false;arrange();Invalidate();entry.Focus();}
  void join(bool existing){if(busy||entry.Text.Trim()=="")return;if(first!=""){call(new{op="join",invite=first,name=entry.Text.Trim()});return;}
  byte[] a=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(a);pending=BitConverter.ToString(a).Replace("-","").ToLowerInvariant();call(new{op="request",name=entry.Text.Trim(),secret=pending,existing=existing});}

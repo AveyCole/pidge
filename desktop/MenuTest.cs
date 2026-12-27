@@ -11,7 +11,7 @@ partial class Pidge {
    p.Shown+=(sender,args)=>p.BeginInvoke((Action)(()=>{
    p.timer.Stop();
    try{
-   foreach(var theme in new[]{"plum","fern","nightshift"}){
+   foreach(var theme in new[]{"plum","fern","nightshift","classic","glass","post","pocket"}){
     p.choose(theme);p.timer.Stop();
     foreach(var reason in new[]{ToolStripDropDownCloseReason.AppClicked,ToolStripDropDownCloseReason.Keyboard,ToolStripDropDownCloseReason.ItemClicked}){
      p.entry.Text="draft";p.entry.Select(5,0);
@@ -29,6 +29,18 @@ partial class Pidge {
      Application.DoEvents();
      if(!m.IsDisposed)throw new Exception("Leaked menu");
     }
+    for(int i=0;i<80;i++){
+     p.entry.Text="hello!?";p.entry.Select(5,1);
+     p.ShowSmileys();
+     if(i==0&&theme=="plum"&&Environment.GetEnvironmentVariable("PIDGE_GRID_CAPTURE")!=null)
+      using(var img=new Bitmap(p.smileys.Width,p.smileys.Height)){
+       p.smileys.DrawToBitmap(img,new Rectangle(Point.Empty,img.Size));
+       img.Save(Environment.GetEnvironmentVariable("PIDGE_GRID_CAPTURE"));
+      }
+     p.smileys.Pick(i);Application.DoEvents();
+     if(!p.entry.Text.StartsWith("hello")||!p.entry.Text.EndsWith("?")||p.entry.Text.Contains("!")||p.smileys.Visible)throw new Exception("grid "+i);
+    }
+    p.ShowSmileys();p.smileys.Close(ToolStripDropDownCloseReason.AppClicked);Application.DoEvents();
     Console.WriteLine("PASS "+theme);
    }
    }catch(Exception e){failure=e;}finally{p.Close();}
