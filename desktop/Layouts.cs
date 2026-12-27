@@ -43,7 +43,7 @@ partial class Pidge {
  Button tool(string s,Action click,Func<int,int,Rectangle> pos){
   var c=button(s,0,0,50,click);c.AccessibleName=s;slot(c,pos);return c;
  }
- void pop(Control c,params string[] options){
+ ContextMenuStrip pop(Control c,params string[] options){
   var m=new ContextMenuStrip{Font=Font};
   foreach(var item in options){var a=item;m.Items.Add(a,null,(s,e)=>{
     switch(a){
@@ -58,7 +58,12 @@ partial class Pidge {
     default:entry.SelectedText=a;entry.Focus();break;
     }
   });}
-  m.Closed+=(s,e)=>m.Dispose();m.Show(c,0,c.Height);
+  // WinForms still reparents the dropdown after Closed. Dispose on the next UI turn.
+  m.Closed+=(s,e)=>{
+   if(IsHandleCreated&&!Disposing&&!IsDisposed)
+    BeginInvoke((Action)(()=>m.Dispose()));
+  };
+  m.Show(c,0,c.Height);return m;
  }
  void peopleMenu(){if(fern){pop(review,"Buddy window","Requests","Find a buddy","Profile","Lobby");return;}pop(review,"Requests","Find a buddy","Add selected buddy","Profile","Lobby");}
  void toggleSize(){

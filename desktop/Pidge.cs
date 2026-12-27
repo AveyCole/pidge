@@ -19,7 +19,8 @@ partial class Pidge:Form{
  string style=read("style");
  bool glass,pixel,pocket,busy;
  Color paper,side,bar,ink;
- System.Drawing.Text.PrivateFontCollection fonts=new System.Drawing.Text.PrivateFontCollection();
+ static readonly System.Drawing.Text.PrivateFontCollection fonts=new System.Drawing.Text.PrivateFontCollection();
+ static bool dotLoaded;
  void setup(){
  if(style=="")style="plum";glass=style=="glass";pocket=style=="pocket";pixel=pocket||style=="post";
  paper=ColorTranslator.FromHtml(pocket?"#fff1eb":"#fffff6");bar=ColorTranslator.FromHtml(pocket?"#ed93a4":"#204477");side=ColorTranslator.FromHtml(pocket?"#f9d3ca":"#e4edf6");ink=ColorTranslator.FromHtml(pocket?"#432747":"#193960");studioColors();}
@@ -72,9 +73,10 @@ partial class Pidge:Form{
  };
  saveItem.Click+=(s,e)=>download(saveItem.Tag as R);
  FormClosed+=(s,e)=>{if(lobbyFace!=null)lobbyFace.Dispose();attachmentMenu.Dispose();};
- using(var st=typeof(Pidge).Assembly.GetManifestResourceStream("dot.ttf")){
- var bytes=new BinaryReader(st).ReadBytes((int)st.Length);var mem=System.Runtime.InteropServices.Marshal.AllocCoTaskMem(bytes.Length);
- System.Runtime.InteropServices.Marshal.Copy(bytes,0,mem,bytes.Length);fonts.AddMemoryFont(mem,bytes.Length);FormClosed+=(a,e)=>{fonts.Dispose();System.Runtime.InteropServices.Marshal.FreeCoTaskMem(mem);};}
+ if(!dotLoaded)using(var st=typeof(Pidge).Assembly.GetManifestResourceStream("dot.ttf")){
+  var bytes=new BinaryReader(st).ReadBytes((int)st.Length);
+  fonts.AddMemoryFont(PinFont(bytes),bytes.Length);dotLoaded=true;
+ }
  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);StartPosition=FormStartPosition.CenterScreen;MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedSingle;Text="Pidge";DoubleBuffered=true;
  pulse.Tick+=(s,e)=>{phase=(phase+1)%3;log.Invalidate();};
  timer.Tick+=(s,e)=>{timer.Interval=key==""?3000:1500;refresh();};

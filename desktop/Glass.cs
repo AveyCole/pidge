@@ -11,19 +11,23 @@ partial class Pidge {
  static int savedPair(){int i=Array.IndexOf(typeNames,read("glass-type"));return i<0?2:i;}
  int pairing=savedPair();
  Panel composer;
- readonly PrivateFontCollection[] collections=new PrivateFontCollection[11];
+ // Keep the native memory backing GDI+ fonts alive through process exit.
+ static IntPtr PinFont(byte[] bytes){
+  var ptr=Marshal.AllocCoTaskMem(bytes.Length);
+  Marshal.Copy(bytes,0,ptr,bytes.Length);return ptr;
+ }
+ static readonly PrivateFontCollection[] collections=new PrivateFontCollection[11];
  [DllImport("gdi32.dll")] static extern IntPtr AddFontMemResourceEx(IntPtr data,uint size,IntPtr reserved,out uint count);
  [DllImport("gdi32.dll")] static extern bool RemoveFontMemResourceEx(IntPtr handle);
  Font face(int index,float pt){
   if(collections[index]==null){
    var set=collections[index]=new PrivateFontCollection();
+
    using(var s=typeof(Pidge).Assembly.GetManifestResourceStream(faces[index]+".ttf")){
     var bytes=new BinaryReader(s).ReadBytes((int)s.Length);
-    var ptr=Marshal.AllocCoTaskMem(bytes.Length);
-    Marshal.Copy(bytes,0,ptr,bytes.Length);
-    uint n;var handle=AddFontMemResourceEx(ptr,(uint)bytes.Length,IntPtr.Zero,out n);
+    var ptr=PinFont(bytes);
+    uint n;AddFontMemResourceEx(ptr,(uint)bytes.Length,IntPtr.Zero,out n);
     set.AddMemoryFont(ptr,bytes.Length);
-    Disposed+=(a,e)=>{set.Dispose();RemoveFontMemResourceEx(handle);Marshal.FreeCoTaskMem(ptr);};
    }
   }
   return new Font(collections[index].Families[0],pt);
