@@ -30,6 +30,7 @@ static int fbusy;
 static cJSON *fdata;
 static char fnick[17],pairedName[80]="Buddy";
 static int bubbleColor=3;
+#include "smile.inc"
 static char fsel[13],fnotice[80],ftyped[121];
 static uint64_t fnext;
 static void fjob(void *p){fwork();__sync_synchronize();fdone=1;}
@@ -56,14 +57,15 @@ static void fsubmit(const char *op,const char *to){
 #endif
  snprintf(tl.to,sizeof tl.to,"%s",to);snprintf(tl.op,sizeof tl.op,"%s",op);
  /* A physical keyboard can type JSON metacharacters. Drafts never go on sync. */
- char escaped[sizeof ftyped*2];size_t out=0;
+ char escaped[sizeof ftyped*8];size_t out=0;
  if(!strcmp(op,"send"))for(const char *src=ftyped;*src;src++){
+  unsigned u=(unsigned char)*src;if(u>=128&&u<208){const char*t=smTokens[u-128];size_t n=strlen(t);memcpy(escaped+out,t,n);out+=n;continue;}
   if(*src=='"'||*src=='\\')escaped[out++]='\\';
   escaped[out++]=*src;
  }
  escaped[out]=0;
  /* Send the profile on sync so new contacts can see it before chatting. */
- snprintf(tl.body,sizeof tl.body,"{\"op\":\"%s\",\"to\":\"%s\",\"name\":\"%s\",\"color\":%d,\"paper\":\"%s\",\"thumb\":\"%s\",\"typing\":%s,\"confirm\":%s,\"text\":\"%s\"}",!strcmp(op,"typing")?"sync":op,to,!strcmp(op,"rename")?fnick:"",bubbleColor,paperKey,wantedPhoto,!strcmp(op,"typing")?"true":"false",!strcmp(op,"clear")?"true":"false",escaped);
+ snprintf(tl.body,sizeof tl.body,"{\"emoji\":1,\"op\":\"%s\",\"to\":\"%s\",\"name\":\"%s\",\"color\":%d,\"paper\":\"%s\",\"thumb\":\"%s\",\"typing\":%s,\"confirm\":%s,\"text\":\"%s\"}",!strcmp(op,"typing")?"sync":op,to,!strcmp(op,"rename")?fnick:"",bubbleColor,paperKey,wantedPhoto,!strcmp(op,"typing")?"true":"false",!strcmp(op,"clear")?"true":"false",escaped);
 #ifdef __3DS__
  if(!strcmp(op,"profile"))
   snprintf(tl.body,sizeof tl.body,"{\"op\":\"profile\",\"to\":\"%s\",\"name\":\"%s\",\"away\":\"%.60s\",\"color\":%d}",to,fnick,ftyped,bubbleColor);
@@ -134,6 +136,38 @@ static const char *fstr(cJSON *obj,const char *key){
  const char *v=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj,key));return v?v:"";
 }
 static const char *toolPrompt;
+
+static int bubbleText(int,int,const char*,int);
+static int smChoose(void){
+ int pos=0;
+ while(fbegin()){
+  for(int i=0;i<80;i++){
+   int x=20+i%10*28,y=6+i/10*25;
+   if(i==pos)nbox(x,y,27,25,4,6);
+   smDraw(x+3,y+2,i,20);
+  }
+  ftext(207,"A   Insert      B   Back",-1);
+  int k=fkeys();if(k<0)return -2;
+  if(k&FB_B)return -1;
+  if(k&FB_UP)pos=(pos+70)%80;
+  if(k&FB_DOWN)pos=(pos+10)%80;
+  if(k&FB_LEFT)pos=(pos+79)%80;
+  if(k&FB_RIGHT)pos=(pos+1)%80;
+  if(k&FB_A){
+   if(fx<0)return pos;
+   if(fx>=20&&fx<300&&fy>=6&&fy<206)return (fy-6)/25*10+(fx-20)/28;
+   if(fy>=206)return -1;
+  }
+ }
+ return -2;
+}
+#ifdef GEKKO
+#define SM_KEY WPAD_BUTTON_2
+#define SM_LABEL "Write     2   Smileys"
+#else
+#define SM_KEY KEY_X
+#define SM_LABEL "Write     X   Smileys"
+#endif
 static int fkeyboard(int digits){
  int name=digits==2,away=digits==3;if(name||away)digits=0;
  const char *keys=digits?"1234567890":"abcdefghij""klmnopqrst""uvwxyz .!?""1234567890";
@@ -146,8 +180,9 @@ static int fkeyboard(int digits){
 #if defined(GEKKO) || defined(__3DS__)
   if(!name&&!digits&&!away&&*fsel){composing(changed);changed=0;if(fbusy&&fdone&&tl.live)return 0;}
 #endif
-  ftext(12,toolPrompt?toolPrompt:away?"Away message   /   B to cancel":name?"Chat name   /   16 letters":digits?"Add friend   /   12 digits":"Write a message",1);
-  size_t len=strlen(ftyped);ftext(42,ftyped+(len>22?len-22:0),2);
+  ftext(12,toolPrompt?toolPrompt:away?"Away message   /   B to cancel":name?"Chat name   /   16 letters":digits?"Add friend   /   12 digits":SM_LABEL,1);
+  int allowSmile=!toolPrompt&&!name&&!digits&&!away&&*fsel;if(allowSmile)smDraw(259,15,0,19);
+  size_t len=strlen(ftyped);ftext(42,"",2);const char*tail=ftyped+len;int tw=0;while(tail>ftyped){unsigned a=(unsigned char)tail[-1];tw+=a>=128?17:nadv[(a<32||a>126?63:a)-32];if(tw>236)break;tail--;}bubbleText(42,47,tail,236);
   for(int i=0;i<last*10;i++){
    int x=24+(i%10)*27,y=74+(i/10)*25,c=keys[i]-32;if(!c)c='_' -32;
 #if defined(GEKKO) || defined(__3DS__)
@@ -184,6 +219,11 @@ static int fkeyboard(int digits){
   ftext(205,"B   Delete or back",-1);
 #endif
   int k=fkeys();if(k<0)return -1;
+  if(allowSmile&&((k&SM_KEY)||((k&FB_A)&&fx>=0&&fy<40))){
+   int id=smChoose();if(id==-2)return -1;
+   if(id>=0&&len<120){ftyped[len]=(char)(128+id);ftyped[len+1]=0;changed=1;}
+   continue;
+  }
 #ifdef GEKKO
 #ifndef CHAT_TEST
   if(k&WPAD_BUTTON_PLUS){kbPoll(1);continue;}
@@ -449,7 +489,7 @@ static int friends_screen(void){
     int width=0;
     while(tail>ftyped){
      unsigned char c=(unsigned char)tail[-1];
-     int advance=nadv[(c>=32&&c<=126?c:'?')-32];
+     int advance=c>=128?17:nadv[(c>=32&&c<=126?c:'?')-32];
      if(width+advance>192)break;
      width+=advance;tail--;
     }

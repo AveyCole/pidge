@@ -29,6 +29,12 @@ async def run():
                 await post(key,'send',to=state['id'],text='Private')
                 assert all('Private' not in m['text'] for m in (await post(two,'sync',True,to='plaza'))['messages'])
                 assert 'Private' in (await post(two,'sync',True,to=state['friends'][0]['id']))['messages'][-1]['text']
+                icons=''.join(server.SMILE_NAMES)
+                assert len(icons)==80
+                await post(two,'send',True,to='plaza',text=icons,emoji=1)
+                assert (await post(key,'sync',to='plaza',ink=True))['messages'][-1]['body']==icons
+                assert (await post(two,'sync',True,to='plaza',emoji=1))['messages'][-1]['text'].endswith(icons)
+                assert '[Grin]' in (await post(two,'sync',True,to='plaza'))['messages'][-1]['text']
                 print('PASS server setup, static files, authorization, approval, Lobby and direct messages')
         finally:
             server.db.close()

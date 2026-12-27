@@ -8,14 +8,14 @@ android {
   applicationId 'net.pidge.community.g2'
   minSdk 26
   targetSdk 35
-  versionCode 22
-  versionName '0.8.1-g2'
+  versionCode 23
+  versionName '0.8.2-g2'
  }
  sourceSets.main {
   manifest.srcFile 'AndroidManifest.xml'
   java.srcDirs=['src']
 
-  assets.srcDirs=['../assets']
+  assets.srcDirs=['../assets','../../desktop/smileys']
   res.srcDirs=['../res']
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }

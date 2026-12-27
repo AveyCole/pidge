@@ -247,7 +247,7 @@ partial class Pidge {
     int left=host.plum?72:host.night?162:Math.Min(164,26+(int)g.MeasureString(r.name+":",Font).Width);
     int cap=host.plum?Math.Min(580,Width-147):Width-left-(host.night?27:74);
     cap=Math.Max(40,cap);
-    Size body;using(var f=lettering(m))body=String.IsNullOrEmpty(m.body)?Size.Empty:Size.Ceiling(g.MeasureString(m.body,f,cap));
+    Size body;using(var f=lettering(m))body=String.IsNullOrEmpty(m.body)?Size.Empty:Size.Ceiling(SmileText.Layout(g,m.body,f,null,new RectangleF(0,0,cap,0)));
     int w=Math.Min(cap,body.Width+2),h=body.Height;
     if(host.plum)y+=20;
     if(!String.IsNullOrEmpty(m.file)){
@@ -301,7 +301,7 @@ partial class Pidge {
    }
    int pad=host.plum?15:0;
    if(!String.IsNullOrEmpty(m.body))using(var face=lettering(m))using(var brush=new SolidBrush(r.mine&&host.plum?Color.White:host.night?host.ink:(m.style??"").Contains("forest")?Color.DarkGreen:(m.style??"").Contains("navy")?Color.Navy:(m.style??"").Contains("plum")?Color.DarkMagenta:host.ink))
-    g.DrawString(m.body,face,brush,new RectangleF(b.X+pad,b.Y+(host.plum?11:0),b.Width-2*pad,b.Height));
+    SmileText.Layout(g,m.body,face,brush,new RectangleF(b.X+pad,b.Y+(host.plum?11:0),b.Width-2*pad,b.Height));
   }
   void LayoutRows(bool follow){
    if(Width<100||Height<10||title==null)return;
@@ -310,7 +310,7 @@ partial class Pidge {
    using(var g=CreateGraphics()){
     foreach(var r in rows){
      var m=r.msg;
-     Size body;using(var face=lettering(m))body=String.IsNullOrEmpty(m.body)?Size.Empty:Size.Ceiling(g.MeasureString(m.body,face,cap));
+     Size body;using(var face=lettering(m))body=String.IsNullOrEmpty(m.body)?Size.Empty:Size.Ceiling(SmileText.Layout(g,m.body,face,null,new RectangleF(0,0,cap,0)));
      int w=Math.Min(cap,Math.Max(body.Width+1,(int)g.MeasureString(r.author,title).Width+3));
      int h=title.Height+15+(body.Height>0?body.Height+5:0);
      if(!String.IsNullOrEmpty(m.file)){
@@ -419,7 +419,7 @@ partial class Pidge {
      int hash=(m.author??"").Aggregate(0,(a,v)=>unchecked(a*31+v))&3;
      Color authorColor=host.night?(r.mine?host.blue:Hex(new[]{0xff938f,0x7ed6bc,0x9ac7ff,0xdbbafc}[hash])):host.fern?(r.mine?Hex(0x1353a1):Hex(new[]{0x8c2f4c,0x147653,0x60468b,0x96502b}[hash])):own?Color.White:host.ink;
      using(var by=new SolidBrush(authorColor))g.DrawString(r.author,title,by,b.X+13,b.Y+7);
-     if(!String.IsNullOrEmpty(m.body))using(var face=lettering(m))using(var pen=new SolidBrush(own?Color.White:host.night?host.ink:(m.style??"").Contains("plum")?Color.DarkMagenta:(m.style??"").Contains("forest")?Color.DarkGreen:(m.style??"").Contains("navy")?Color.Navy:host.ink))g.DrawString(m.body,face,pen,new RectangleF(b.X+13,b.Y+title.Height+12,b.Width-26,b.Height-title.Height-12));
+     if(!String.IsNullOrEmpty(m.body))using(var face=lettering(m))using(var pen=new SolidBrush(own?Color.White:host.night?host.ink:(m.style??"").Contains("plum")?Color.DarkMagenta:(m.style??"").Contains("forest")?Color.DarkGreen:(m.style??"").Contains("navy")?Color.Navy:host.ink))SmileText.Layout(g,m.body,face,pen,new RectangleF(b.X+13,b.Y+title.Height+12,b.Width-26,b.Height-title.Height-12));
      }
      if(!r.media.IsEmpty){
       var area=r.media;area.Y-=offset;Bitmap img;
@@ -441,5 +441,39 @@ partial class Pidge {
    }
    Scrollbar(g);
   }
+ }
+}
+
+static class SmileText {
+ static readonly int[] ids={128512,128515,128516,128513,128518,128517,128514,129315,128522,128519,128578,128521,128525,129392,128536,128523,128540,129322,129303,128526,129299,129395,129321,128527,129300,129320,129325,129323,128528,128556,128580,128564,129402,128546,128557,128561,128563,128545,129324,129327,129298,129314,129326,128565,128520,128123,128128,129302,128077,128078,128075,128079,128588,128591,129309,9996,10084,128148,128156,128149,128139,127801,10024,128293,128038,128330,128049,128054,128056,129414,128039,128035,127874,127829,9749,127867,127881,127873,11088,127752};
+ static readonly Bitmap[] art=new Bitmap[80];
+ public static SizeF Layout(Graphics g,string text,Font font,Brush ink,RectangleF box){
+  if(!System.Text.RegularExpressions.Regex.IsMatch(text,@"[\u2600-\u2bff\ud800-\udbff]")){
+   if(ink!=null)g.DrawString(text,font,ink,box);
+   return g.MeasureString(text,font,(int)box.Width);
+  }
+  float x=0,y=0,max=0,h=(float)Math.Ceiling(font.GetHeight(g))+3;
+  using(var fmt=(StringFormat)StringFormat.GenericTypographic.Clone()){
+   fmt.FormatFlags|=StringFormatFlags.MeasureTrailingSpaces;
+   var iter=System.Globalization.StringInfo.GetTextElementEnumerator(text);
+   while(iter.MoveNext()){
+    string t=iter.GetTextElement();
+    if(t=="\r"||t=="\uFE0F")continue;
+    if(t=="\n"){x=0;y+=h;continue;}
+    int id=Array.IndexOf(ids,Char.IsSurrogatePair(t,0)?Char.ConvertToUtf32(t,0):(int)t[0]);
+    float w=id<0?g.MeasureString(t,font,PointF.Empty,fmt).Width:h+1;
+    if(x>0&&x+w>box.Width+0.01f){x=0;y+=h;}
+    if(ink!=null){
+     if(id<0)g.DrawString(t,font,ink,box.X+x,box.Y+y,fmt);
+     else{
+      if(art[id]==null)using(var stream=typeof(Pidge).Assembly.GetManifestResourceStream("smiley"+id))
+       using(var image=Image.FromStream(stream))art[id]=new Bitmap(image);
+      g.DrawImage(art[id],box.X+x,box.Y+y,h,h);
+     }
+    }
+    x+=w;max=Math.Max(max,x);
+   }
+  }
+  return new SizeF(max,y+h);
  }
 }

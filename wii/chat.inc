@@ -3,7 +3,7 @@ typedef struct {char text[56];const char *image;int mine,width,first,color;char 
 static int bubbleText(int x,int y,const char *s,int limit){
  int start=x;
  for(;*s;s++){
-  unsigned c=(unsigned char)*s;if(c<32||c>126)c='?';c-=32;
+  unsigned c=(unsigned char)*s;if(c>=128&&c<208){if(x+17>start+limit)break;smDraw(x,y,c-128,16);x+=17;continue;}if(c<32||c>126)c='?';c-=32;
   if(x+nadv[c]>start+limit)break;
   for(int j=0;j<17;j++)for(int i=0;i<16;i++)
    if((nfont[c][j]>>i)&1)nbox(x+i,y+j,1,1,3,0);
@@ -14,10 +14,10 @@ static int bubbleText(int x,int y,const char *s,int limit){
 #include "chatfont.h"
 static int chatSize=1;
 static int chatHeight(void){static const int h[]={15,17,21,25,29};return h[chatSize];}
-static int chatWidth(int index){return chatAdv[chatSize][index];}
+static int chatWidth(int index){if(index>=96)return chatHeight()+1;return chatAdv[chatSize][index];}
 static void messageText(int x,int y,const char *s){
  for(;*s;s++){
-  int c=*s-32;
+  int c=(unsigned char)*s-32;if(c>=96&&c<176){smDraw(x,y,c-96,chatHeight());x+=chatWidth(c);continue;}
   for(int j=0;j<chatHeight();j++)for(int i=0;i<28;i++)
    if((chatFont[chatSize][c][j]>>i)&1)nbox(x+i,y+j,1,1,3,0);
   x+=chatWidth(c);
@@ -58,10 +58,10 @@ static int chatWrap(BubbleLine *out,int cap,const char *text,int mine){
   const char *start=text,*resume=NULL;
   while(*text&&len<55){
    unsigned ch=(unsigned char)*text;
-   if(ch<32||ch>126)ch='?';
+   int used=1;if(ch>126)ch=smMatch(text,&used);if(ch<32)ch='?';
    if(ch==' '){space=len;atSpace=width;resume=text+1;}
    if(width+chatWidth(ch-32)>204)break;
-   l->text[len++]=ch;width+=chatWidth(ch-32);text++;
+   l->text[len++]=ch;width+=chatWidth(ch-32);text+=used;
    while(((unsigned char)*text&192)==128)text++;
   }
   if(*text&&space>0){len=space;width=atSpace;text=resume;}

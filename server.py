@@ -161,6 +161,11 @@ async def alerts(req):
   events.append(dict(room=classic.direct(uid,row[0]),name=row[2],kind=row[3]))
  return web.json_response(dict(cursor=head(),events=events))
 
+SMILE_NAMES={'\U0001f600': 'Grin', '\U0001f603': 'Happy', '\U0001f604': 'Big smile', '\U0001f601': 'Beaming', '\U0001f606': 'Laughing', '\U0001f605': 'Phew', '\U0001f602': 'Tears of joy', '\U0001f923': 'Rolling with laughter', '\U0001f60a': 'Blushing', '\U0001f607': 'Angel', '\U0001f642': 'Smile', '\U0001f609': 'Wink', '\U0001f60d': 'Heart eyes', '\U0001f970': 'In love', '\U0001f618': 'Kiss', '\U0001f60b': 'Delicious', '\U0001f61c': 'Tongue out', '\U0001f92a': 'Goofy', '\U0001f917': 'Hug', '\U0001f60e': 'Cool', '\U0001f913': 'Nerd', '\U0001f973': 'Party', '\U0001f929': 'Starstruck', '\U0001f60f': 'Smirk', '\U0001f914': 'Thinking', '\U0001f928': 'Really?', '\U0001f92d': 'Giggle', '\U0001f92b': 'Shhh', '\U0001f610': 'Neutral', '\U0001f62c': 'Awkward', '\U0001f644': 'Eye roll', '\U0001f634': 'Sleepy', '\U0001f97a': 'Please', '\U0001f622': 'Sad', '\U0001f62d': 'Sobbing', '\U0001f631': 'Scream', '\U0001f633': 'Surprised', '\U0001f621': 'Angry', '\U0001f92c': 'Swearing', '\U0001f92f': 'Mind blown', '\U0001f912': 'Fever', '\U0001f922': 'Queasy', '\U0001f92e': 'Sick', '\U0001f635': 'Dizzy', '\U0001f608': 'Devil', '\U0001f47b': 'Ghost', '\U0001f480': 'Skull', '\U0001f916': 'Robot', '\U0001f44d': 'Thumbs up', '\U0001f44e': 'Thumbs down', '\U0001f44b': 'Wave', '\U0001f44f': 'Applause', '\U0001f64c': 'Celebrate', '\U0001f64f': 'Thanks', '\U0001f91d': 'Handshake', '\u270c': 'Peace', '\u2764': 'Heart', '\U0001f494': 'Broken heart', '\U0001f49c': 'Purple heart', '\U0001f495': 'Two hearts', '\U0001f48b': 'Kiss mark', '\U0001f339': 'Rose', '\u2728': 'Sparkles', '\U0001f525': 'Fire', '\U0001f426': 'Bird', '\U0001f54a': 'Dove', '\U0001f431': 'Cat', '\U0001f436': 'Dog', '\U0001f438': 'Frog', '\U0001f986': 'Duck', '\U0001f427': 'Penguin', '\U0001f423': 'Chick', '\U0001f382': 'Cake', '\U0001f355': 'Pizza', '\u2615': 'Coffee', '\U0001f37b': 'Cheers', '\U0001f389': 'Confetti', '\U0001f381': 'Gift', '\u2b50': 'Star', '\U0001f308': 'Rainbow'}
+def console_text(s,emoji):
+ if emoji==1:return s[:220]
+ return ''.join('['+SMILE_NAMES[t]+']' if t in SMILE_NAMES else t for t in s.replace(chr(65039),'')).encode('ascii','replace').decode()[:220]
+
 async def api(req):
  if req.content_type!='application/json':raise web.HTTPBadRequest()
  try:d=await req.json()
@@ -359,7 +364,7 @@ async def api(req):
    mine=m['author']==uid and origin is not None and origin[0]==source
    s=((names[m['author']] or 'You')+': ')+m['body']+(' ['+m['filename']+']' if m['file'] and m['kind']!='photo' else '')
    if m['kind']=='notice':s=m['body'];mine=True
-   note=dict(filename=m['filename'][:30] if m['kind']=='photo' else '',own=m['author']==uid,kind=m['kind'],seq=m['seq'],mine=mine,text=s.encode('ascii','replace').decode()[:220],color=m['color'])
+   note=dict(filename=m['filename'][:30] if m['kind']=='photo' else '',own=m['author']==uid,kind=m['kind'],seq=m['seq'],mine=mine,text=console_text(s,d.get('emoji')),color=m['color'])
    if m['kind']=='photo' and m['file']:
     note['image']=m['file']
     if d.get('thumb')==m['file']:
@@ -370,7 +375,7 @@ async def api(req):
    pixels=base64.b64encode(await preview(paper,'paper')).decode()
   return web.json_response(dict(left=to!=d.get("to") and bool(d.get("to")),paper=paper,pixels=pixels,offered=bool(offer),changes=changes,wall=wall,history=history,id=uid,owner=uid==owner,name=names[uid],friends=roster,messages=notes if d.get('to') else [],typing=bool(active),typists=active,ready=False,dmSeq=dmSeq,dmTyping=dmTyping))
  if d.get('ink') is True:
-  people=[{k:p[k] for k in ('id','name','buddy','folded','status')} for p in people]
+  people=[{k:p[k] for k in ('id','name','buddy','folded','status','away','color')} for p in people]
  pending=[dict(code=r['code'],name=r['name'],device=bool(r['target'])) for r in db.execute('select * from requests where expires>?',(now,)) if (r['target'] or owner)==uid]
  return web.json_response(dict(paper=paper,offered=bool(offer),changes=changes,wall=wall,history=history,id=uid,pending=pending,owner=uid==owner,people=people,messages=msgs,typing=active,latest=latest,dmSeq=dmSeq,dmTyping=dmTyping))
 async def file(req):

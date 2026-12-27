@@ -454,6 +454,53 @@ void wallChoices(String id,boolean mine){
   Runnable color=()->{boolean selected=t.hasFocus()||room.equals(id);flat(t,selected?accent:paper,12);t.setTextColor(selected?contrast:ink);};
   t.setOnFocusChangeListener((v,f)->color.run());color.run();
  }
+ static final String[] smileTokens="😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 😎 🤓 🥳 🤩 😏 🤔 🤨 🤭 🤫 😐 😬 🙄 😴 🥺 😢 😭 😱 😳 😡 🤬 🤯 🤒 🤢 🤮 😵 😈 👻 💀 🤖 👍 👎 👋 👏 🙌 🙏 🤝 ✌️ ❤️ 💔 💜 💕 💋 🌹 ✨ 🔥 🐦 🕊️ 🐱 🐶 🐸 🦆 🐧 🐣 🎂 🍕 ☕ 🍻 🎉 🎁 ⭐ 🌈".split(" ");
+ final Bitmap[] smileArt=new Bitmap[80];
+ Bitmap smileImage(int index){
+  if(smileArt[index]==null){
+   String s=smileTokens[index];String name=Integer.toHexString(s.codePointAt(0))+".png";
+   try(InputStream in=getAssets().open(name)){smileArt[index]=BitmapFactory.decodeStream(in);}catch(IOException ex){return null;}
+  }
+  return smileArt[index];
+ }
+ void inlineSmileys(TextView view){
+  android.text.SpannableString text=new android.text.SpannableString(view.getText());
+  boolean changed=false;
+  for(int pos=0;pos<text.length();){
+   int cp=Character.codePointAt(text,pos),end=pos+Character.charCount(cp);
+   if(end<text.length()&&text.charAt(end)=='\ufe0f')end++;
+   if(cp>=0x2000)for(int n=0;n<smileTokens.length;n++){
+    if(smileTokens[n].codePointAt(0)!=cp)continue;
+    Bitmap bmp=smileImage(n);if(bmp==null)break;
+    android.graphics.drawable.BitmapDrawable art=new android.graphics.drawable.BitmapDrawable(getResources(),bmp);
+    int size=Math.round(view.getTextSize()*1.26f);art.setBounds(0,0,size,size);
+    text.setSpan(new android.text.style.ImageSpan(art,android.text.style.ImageSpan.ALIGN_BOTTOM),pos,end,33);
+    changed=true;break;
+   }
+   pos=end;
+  }
+  if(changed)view.setText(text);
+ }
+ void smileGrid(){
+  final EditText editor=entry;
+  final Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  int w=getWindow().getDecorView().getWidth(),h=getWindow().getDecorView().getHeight();
+  int tile=Math.min(dp(48),(w-dp(36))/10);
+  LinearLayout panel=box(false);panel.setPadding(dp(8),dp(8),dp(8),dp(8));panel.setBackgroundColor(studio?paper:0xfff7f3ff);
+  TextView head=label("Smileys");head.setTextColor(studio?ink:0xff38265a);head.setGravity(17);head.setTypeface(lobbyFace);panel.addView(head,-1,dp(34));
+  ScrollView scrollGrid=new ScrollView(this);
+  GridLayout grid=new GridLayout(this);grid.setColumnCount(10);
+  for(int i=0;i<smileTokens.length;i++){
+   final String token=smileTokens[i];ImageButton cell=new ImageButton(this);
+   cell.setImageBitmap(smileImage(i));cell.setContentDescription(token);cell.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   int pad=tile/8;cell.setPadding(pad,pad,pad,pad);
+   android.util.TypedValue attr=new android.util.TypedValue();getTheme().resolveAttribute(android.R.attr.selectableItemBackground,attr,true);cell.setBackgroundResource(attr.resourceId);
+   cell.setOnClickListener(v->{int a=Math.max(0,editor.getSelectionStart()),b=Math.max(0,editor.getSelectionEnd());editor.getText().replace(Math.min(a,b),Math.max(a,b),token);d.dismiss();editor.requestFocus();});
+   grid.addView(cell,new ViewGroup.LayoutParams(tile,tile));
+  }
+  scrollGrid.addView(grid);panel.addView(scrollGrid,tile*10,Math.min(tile*8,Math.max(tile*2,h-dp(160))));
+  d.setContentView(panel);d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.show();
+ }
  void studioChat(){
   root.setBackgroundColor(paper);
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
@@ -487,11 +534,7 @@ void wallChoices(String id,boolean mine){
   ((GradientDrawable)field.getBackground()).setStroke(dp(1),night?0xff414953:fern?0xffa0b69a:0xffe1d3df);
   icon(field,"Attach",39,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),1));
   entry=flush(add(field,field("Write a message…"),0));entry.setBackground(null);entry.setPadding(0,0,0,0);entry.setTextSize(15);entry.setHintTextColor(faded());entry.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);watch(entry,false);
-  icon(field,"Smileys",35,()->{
-   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout choices=box(true);choices.setBackgroundColor(paper);
-   for(String s:new String[]{"🙂","😂","♥","👍","🐦"})btn(choices,s,-2,()->{int a=Math.max(0,entry.getSelectionStart()),b=Math.max(0,entry.getSelectionEnd());entry.getText().replace(Math.min(a,b),Math.max(a,b),s);d.dismiss();});
-   d.setContentView(choices);d.show();
-  });
+  icon(field,"Smileys",35,this::smileGrid);
   icon(field,"Nudge",36,()->api(obj("op","nudge")));
   flush(add(foot,new Space(this),dp(7)));
   View send=icon(foot,"Send",48,()->{String s=entry.getText().toString();if(!s.trim().isEmpty())api(obj("op","send","text",s));});flat(send,accent,plum?16:5);
@@ -542,7 +585,7 @@ void wallChoices(String id,boolean mine){
  scroll=add(surface,new ScrollView(this),0);skin(scroll,-1,glass?0xfff6f8ff:-1);if(pixel)skin(scroll,paper,paper);scroll.setVerticalScrollBarEnabled(true);scroll.setScrollbarFadingEnabled(false);list=box(false);scroll.addView(list);if(bubbles()){scroll.setBackground(null);scroll.setPadding(0,0,0,0);}
  if(chat){pill=label("");skin(pill,pocket?bar:0xffc4e9fa,pocket?bar:0xffc4e9fa);
  ((GradientDrawable)pill.getBackground()).setCornerRadius(dp(18));if(studio){flat(pill,side,plum?16:4);pill.setTextColor(ink);}pill.setTypeface(glass?bodyFace:Typeface.MONOSPACE,Typeface.BOLD);pill.setVisibility(View.GONE);
- LinearLayout bar=add(surface,box(true),-1);TextView attach=btn(bar,"+",-2,this::tools);entry=add(bar,field("Message"),0);watch(entry,false);TextView sendButton=btn(bar,"Send",-2,()->{String s=entry.getText().toString();if(!s.trim().isEmpty())api(obj("op","send","text",s));});if(bubbles()){
+ LinearLayout bar=add(surface,box(true),-1);TextView attach=btn(bar,"+",-2,this::tools);btn(bar,"☺",dp(43),this::smileGrid);entry=add(bar,field("Message"),0);watch(entry,false);TextView sendButton=btn(bar,"Send",-2,()->{String s=entry.getText().toString();if(!s.trim().isEmpty())api(obj("op","send","text",s));});if(bubbles()){
  skin(bar,-1,-1);((GradientDrawable)bar.getBackground()).setCornerRadius(dp(28));bar.setPadding(dp(4),0,dp(4),0);
  attach.setBackground(null);attach.setTextSize(22);attach.setContentDescription("Messenger tools");entry.setHint("Write a message");entry.setBackground(null);entry.setPadding(0,0,0,0);
  if(studio){flat(bar,side,plum?16:4);attach.setTextColor(ink);entry.setHintTextColor(night?0xffabb5be:0xff706075);}flat(sendButton,studio?accent:0xff19365b,studio?plum?16:4:23);sendButton.setMinWidth(dp(74));sendButton.setTextColor(studio?contrast:-1);}entry.setOnEditorActionListener((v,i,e)->{bar.getChildAt(2).performClick();return true;});}
@@ -630,7 +673,7 @@ void wallChoices(String id,boolean mine){
  if(pocket){View rule=add(list,new View(this),-1);rule.getLayoutParams().height=dp(1);rule.setBackgroundColor(side);}
  }
  }
- lettering(t,m,mine);
+ lettering(t,m,mine);inlineSmileys(t);
  if(!file.isEmpty()&&"photo".equals(m.optString("kind")))inlinePhoto(file,mine,t);
  if(!file.isEmpty()&&m.optString("filename").matches("(?i).*\\.(wav|m4a|mp3)"))btn(list,"▶  Play clip",-2,()->listenClip(file));
  if(!file.isEmpty())t.setOnClickListener(v->{download=file;startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,m.optString("filename")),2);});}

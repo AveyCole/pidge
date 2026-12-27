@@ -1,5 +1,14 @@
 # Pidge
 
+### Smileys and Pidge Paper
+
+Update the server first. Open Smileys on Windows or Android. In the message keyboard press 2 on Wii or X on 3DS. All four use 80 images. Older console clients receive readable names. See [credits](desktop/smileys/CREDITS.txt).
+
+For the standalone KOReader zip, Run python prepare.py chat.example.org kindle with your own server hostname. Copy dist/kindle/pidgepaper.koplugin into koreader/plugins. Optional pidgepaper.sh for compatible launchers goes under documents.
+
+Tap Write a message, then Smileys. Pick an image to add its label at the end of the draft. Send converts labels like [Grin] into Unicode. Bubbles show labels and a row of pictures as space permits.
+Menu has profile, requests, buddy search, nudge, recent message search and reading settings. Buddies opens the Lobby or direct conversations. Close exits KOReader.
+
 A self-hosted messenger for small groups. Use a display name, add buddies and chat in the Lobby or privately. The server owner approves new accounts. Existing users approve additional devices.
 
 [Download Pidge](https://github.com/AveyCole/pidge/releases/latest) · [Set up a server](#host-on-a-pi-or-pc) · [Install the clients](#install-the-clients)

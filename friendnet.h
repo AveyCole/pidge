@@ -27,7 +27,7 @@ static struct {
  mbedtls_ctr_drbg_context rng;
  int fd,init,live,tx,got,need;
  volatile int stop;
- char secret[65],mine[13],op[12],to[13],body[512],err[48];
+ char secret[65],mine[13],op[12],to[13],body[1280],err[48];
  unsigned char seed[32],out[144],in[144];
  char response[196608];
  cJSON *result;
