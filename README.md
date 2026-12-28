@@ -65,6 +65,15 @@ FFmpeg is optional for photo previews. On Windows install it separately if wante
 3. Pick a display name and join. Keep this browser signed in until you link another owner device. The token works once. Remove first.txt after successful enrollment.
 4. In another client select the existing-account option and enter the same name. Approve the matching code in Requests. For a new friend, have them request a new name. Verify each code with its requester before approving.
 
+### If the first sign-in stalls
+
+Leave the request screen open. Windows and Android keep the same request after a restart. Use **Check now** to refresh it. Only choose **Start over** when you want to abandon a code.
+
+If the host approved an earlier code and no device ever signed in, select **Link an existing account** with the same name once. The host can approve the matching **first sign-in retry** in Requests. This replaces the unused login. Never approve a code that does not match the requester’s current screen. After the first sign-in, only an already signed-in device on that account can authorize another device.
+
+The host needs the updated server for first sign-in retries. Stop Pidge, back up the private state folder, update the server files, and restart it from the same state folder. Never publish that folder. For older unclaimed profiles that predate this update, ask the host for help.
+
+
 ### Connect over Wi-Fi or from another network
 
 The server listens only on 127.0.0.1 port 31841. Use a trusted HTTPS reverse proxy on the same computer. Clients require a DNS hostname with a valid certificate on port 443. Preserve the trailing slash in the browser address `https://YOUR_HOST/pidge/`. The iPad home view is at `/pidge/home.html` and the Kindle browser view at `/pidge/paper`.

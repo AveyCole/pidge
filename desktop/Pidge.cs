@@ -212,11 +212,25 @@ partial class Pidge:Form{
  info=label("",16,login?255:520,login?434:822,40);
 
  if(login){
+ if(pending!=""&&first==""){
+ label("Waiting for approval",27,76,400,28);
+ entry=put(new TextBox{ReadOnly=true,Text=read("approvalCode"),TextAlign=HorizontalAlignment.Center,Font=new Font(Font.FontFamily,14)},27,110,410,34);
+ AcceptButton=button("Check now",27,164,197,refresh);
+ button("Start over",236,164,201,delegate{
+  if(busy){info.Text="Checking approval. Try again in a moment.";return;}
+  if(MessageBox.Show("Stop checking this code? Only approve a code still on your screen.","Pidge",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes&&key==""){
+   clearPending();draw();
+  }
+ });
+ label("Match this code with the person approving you.",27,211,420,38);
+ info.Text="Checking automatically…";
+ }else{
  label(first!=""?"Choose your screen name":"Screen name",27,76,400,28);
  entry=put(new TextBox{MaxLength=16,Font=new Font(Font.FontFamily,14)},27,110,410,34);
  var start=button(first!=""?"Start Pidge":"Create account",27,164,197,()=>join(false));AcceptButton=start;
  if(first=="")button("Link existing account",236,164,201,()=>join(true));
  label(first!=""?"This PC is ready for the first sign-in.":"Match the code on the approving device.",27,213,410,32);
+ }
  }else{
  if(lobbyFace!=null)lobbyFace.Dispose();lobbyFace=face(studio?(night?9:6):0,plum||night?18:16);
  heading=label(room=="plaza"?"Lobby":"",360,13,342,36);heading.TextAlign=ContentAlignment.MiddleCenter;
@@ -245,8 +259,10 @@ partial class Pidge:Form{
  entry.HandleCreated+=draftRail.Sync;entry.TextChanged+=(s,e)=>{typed=DateTime.Now;if(entry.TextLength==1&&!busy){timer.Stop();timer.Interval=200;timer.Start();}};entry.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Enter&&!e.Shift){e.SuppressKeyPress=true;send();}};
  var sendAction=button("Send",746,476,94,send);if(!studio)sendAction.SetBounds(746,486,94,24);}
  decorate();styleStudio();if(!login&&data!=null)render(data);ResumeLayout();if(!login){foreach(Control c in Controls)original[c]=c.Bounds;}laying=false;arrange();Invalidate();entry.Focus();}
- void join(bool existing){if(busy||entry.Text.Trim()=="")return;if(first!=""){call(new{op="join",invite=first,name=entry.Text.Trim()});return;}
- byte[] a=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(a);pending=BitConverter.ToString(a).Replace("-","").ToLowerInvariant();call(new{op="request",name=entry.Text.Trim(),secret=pending,existing=existing});}
+ void clearPending(){pending="";save("pending","");save("approvalCode","");}
+ void join(bool existing){if(busy||pending!=""||entry.Text.Trim()=="")return;if(first!=""){call(new{op="join",invite=first,name=entry.Text.Trim()});return;}
+ byte[] a=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(a);pending=BitConverter.ToString(a).Replace("-","").ToLowerInvariant();var request=new{op="request",name=entry.Text.Trim(),secret=pending,existing=existing};
+ save("approvalCode","");save("pending",pending);draw();call(request);}
  void refresh(){if(busy)return;if(key!="")call(new{op="sync",to=room,typing=entry.Text.Length>0&&(DateTime.Now-typed).TotalSeconds<4},null,true);else if(pending!="")call(new{op="poll",secret=pending});}
  Dictionary<string,byte[]> photoCache=new Dictionary<string,byte[]>();
  System.Threading.SemaphoreSlim photoSlots=new System.Threading.SemaphoreSlim(2);
@@ -431,10 +447,12 @@ partial class Pidge:Form{
  if(busy){info.Text="Connecting… try again in a moment.";return;}busy=true;
  try{if(key!="")client.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
  using(var res=await client.PostAsync("api",new StringContent(json.Serialize(q),Encoding.UTF8,"application/json"))){
- int status=(int)res.StatusCode;if(status!=200){if(key==""&&status<500&&status!=429){pending="";save("pending","");}info.Text=status==409?"Name taken. Try linking an existing account.":status==410?"Approval expired. Try again.":status==404?"Name not found.":status==429?"Please wait a moment.":"Request failed ("+status+").";return;}
+ int status=(int)res.StatusCode;if(status!=200){if(key==""&&pending!=""&&(status==400||status==404||status==409||status==410)){clearPending();draw();}info.Text=status==409?"Name taken. Try linking an existing account.":status==410?"Approval expired. Try again.":status==404?"Name not found.":status==429?"Please wait a moment.":"Request failed ("+status+").";return;}
  var r=json.Deserialize<R>(await res.Content.ReadAsStringAsync());
- if(r.code!=null){save("pending",pending);info.Text="Waiting for approval     "+r.code;return;}
- if(r.key!=null||r.approved){key=r.key??pending;save("key",key);save("pending","");draw();return;}
+ if(r.code!=null&&key==""&&pending!=""){
+  if(entry.Text!=r.code){save("approvalCode",r.code);entry.Text=r.code;}
+  info.Text="Checking automatically…";return;}
+ if(r.key!=null||(r.approved&&pending!="")){key=r.key??pending;save("key",key);clearPending();AcceptButton=null;draw();BeginInvoke(new Action(refresh));return;}
  if(posted!=null&&!posted.IsDisposed)posted.ResetPage();
  if(sent==entry.Text)entry.Clear();toolResults(r,action);data=r;render(r,polling);}
  }catch(Exception e){showTyping(false);info.Text=e.Message;}finally{busy=false;if(posted!=null&&!posted.IsDisposed)posted.Enabled=true;}}

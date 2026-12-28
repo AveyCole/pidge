@@ -9,6 +9,7 @@ db.row_factory=sqlite3.Row
 db.executescript('''
 create table if not exists people(id text primary key,name text,away text,avatar text,color integer,seen integer);
 create table if not exists buddies(a text,b text,primary key(a,b));
+create table if not exists first_login(uid text primary key);
 create table if not exists requests(hash text primary key,code text unique,name text,target text,expires integer);
 create table if not exists keys(hash text primary key,uid text);
 create table if not exists invites(hash text primary key,uid text,expires integer);
@@ -19,6 +20,21 @@ create table if not exists blobs(id text primary key,room text,content blob);
 ''')
 def digest(s):return hashlib.sha256(s.encode()).hexdigest()
 def single(sql,*args):return db.execute(sql,args).fetchone()
+def unclaimed(uid):
+ return bool(uid and single("select 1 from first_login f join people p on f.uid=p.id where f.uid=? and p.seen=0 and (select count(*) from keys where uid=f.uid)=1",uid))
+def claimed(uid):
+ if single("select 1 from first_login where uid=?",uid):
+  db.execute("delete from first_login where uid=?",(uid,))
+  db.execute("delete from requests where target=?",(uid,))
+def reviewer(r,owner):
+ return owner if not r['target'] or unclaimed(r['target']) else r['target']
+def reviews(uid,owner,now):
+ result=[]
+ for r in db.execute("select * from requests where expires>? order by rowid desc",(now,)):
+  if reviewer(r,owner)!=uid:continue
+  retry=bool(r['target'] and uid==owner and r['target']!=owner)
+  result.append(dict(code=r['code'],name=r['name']+(' (first sign-in retry)' if retry else ''),device=bool(r['target']) and not retry,retry=retry))
+ return result
 def validname(name,uid=''):
  import unicodedata
  if not isinstance(name,str) or not name.strip() or len(name.strip())>16:raise web.HTTPBadRequest()
@@ -193,7 +209,10 @@ async def api(req):
   if not re.fullmatch('[0-9a-f]{64}',d.get('secret','')):raise web.HTTPBadRequest()
   with db:
    db.execute('delete from requests where expires<=?',(now,))
-   if single('select uid from keys where hash=?',k):return web.json_response(dict(approved=True))
+   accepted=single('select uid from keys where hash=?',k)
+   if accepted:
+    claimed(accepted[0])
+    return web.json_response(dict(approved=True),headers={'Cache-Control':'no-store'})
    pending=single('select code from requests where hash=?',k)
    if pending:return web.json_response(dict(code=pending[0]))
    if op=='poll':raise web.HTTPGone()
@@ -202,7 +221,12 @@ async def api(req):
     name=text(d.get('name'),16)
     target=next((p['id'] for p in db.execute('select id,name from people') if p['name'] and p['name'].casefold()==name.casefold()),'')
     if not target:raise web.HTTPNotFound()
-   else:name=validname(d.get('name'))
+   else:
+    try:name=validname(d.get('name'))
+    except web.HTTPConflict:
+     name=text(d.get('name'),16)
+     target=next((p['id'] for p in db.execute('select id,name from people') if p['name'].casefold()==name.casefold()),'')
+     if not unclaimed(target):raise
    if single('select count(*) from requests')[0]>=40:raise web.HTTPTooManyRequests()
    code=secrets.token_hex(4).upper()
    db.execute('insert into requests values(?,?,?,?,?)',(k,code,name,target,now+600))
@@ -225,6 +249,7 @@ async def api(req):
  me=single('select * from people where id=?',uid)
  if console and not me['name'] and op!='rename':return web.json_response(dict(signup=True))
  with db:
+  claimed(uid)
   if op=='clear':
    if uid!=owner:raise web.HTTPForbidden()
    if d.get('to')!='plaza' or d.get('confirm') is not True:raise web.HTTPBadRequest()
@@ -237,12 +262,21 @@ async def api(req):
   if op in ('approve','deny'):
    code=text(d.get('code'),8)
    r=single('select * from requests where code=? and expires>?',code,now)
-   if not r or (r['target'] or owner)!=uid:raise web.HTTPForbidden()
+   if not r or reviewer(r,owner)!=uid:raise web.HTTPForbidden()
    if op=='approve':
     target=r['target']
     if not target:
      target=makeuser(validname(r['name']))
      connect(owner,target)
+     db.execute('insert into first_login values(?)',(target,))
+     # A second submission may already be waiting when the first is approved.
+     for other in list(db.execute("select hash,name from requests where target=''")):
+      if other['name'].casefold()==r['name'].casefold():
+       db.execute('update requests set target=? where hash=?',(target,other['hash']))
+    elif uid==owner and target!=owner and unclaimed(target):
+     # Replacement is explicit. The old unused login must stop working.
+     db.execute('delete from keys where uid=?',(target,))
+     db.execute('delete from requests where target=?',(target,))
     db.execute('insert into keys values(?,?)',(r['hash'],target))
    db.execute('delete from requests where code=?',(code,))
   if op=='buddy':
@@ -376,7 +410,7 @@ async def api(req):
   return web.json_response(dict(left=to!=d.get("to") and bool(d.get("to")),paper=paper,pixels=pixels,offered=bool(offer),changes=changes,wall=wall,history=history,id=uid,owner=uid==owner,name=names[uid],friends=roster,messages=notes if d.get('to') else [],typing=bool(active),typists=active,ready=False,dmSeq=dmSeq,dmTyping=dmTyping))
  if d.get('ink') is True:
   people=[{k:p[k] for k in ('id','name','buddy','folded','status','away','color')} for p in people]
- pending=[dict(code=r['code'],name=r['name'],device=bool(r['target'])) for r in db.execute('select * from requests where expires>?',(now,)) if (r['target'] or owner)==uid]
+ pending=reviews(uid,owner,now)
  return web.json_response(dict(paper=paper,offered=bool(offer),changes=changes,wall=wall,history=history,id=uid,pending=pending,owner=uid==owner,people=people,messages=msgs,typing=active,latest=latest,dmSeq=dmSeq,dmTyping=dmTyping))
 async def file(req):
  uid=auth(req)

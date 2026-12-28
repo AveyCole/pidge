@@ -8,8 +8,8 @@ android {
   applicationId 'net.pidge.community.g2'
   minSdk 26
   targetSdk 35
-  versionCode 28
-  versionName '0.9.3-g2'
+  versionCode 30
+  versionName '0.9.5-g2'
  }
  sourceSets.main {
   manifest.srcFile 'AndroidManifest.xml'

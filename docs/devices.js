@@ -11,7 +11,7 @@ const art={
  globe:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0 M2 12h20M12 2q-9 10 0 20q9-10 0-20',
  server:'M3 4h18v7H3z M3 13h18v7H3z M6 7.5h1m-1 9h1'
 };
-const login='Choose a new display name or link an existing account. Check the approval code with the server owner or a device already signed in.';
+const login='Submit once. Match the code with the host for your first sign-in, or with your signed-in device for another login. Leave Pidge open while it checks. If an approved name still has no signed-in device, choose Link an existing account once and have the host check the new code.';
 const host='Enter the server hostname from your invitation. Leave out https:// and /pidge/.';
 const kit='Pidge-Server.zip';
 const data=[

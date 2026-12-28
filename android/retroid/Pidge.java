@@ -863,6 +863,17 @@ void wallChoices(String id,boolean mine){
  if(bubbles()){info.setTextSize(14);info.setTextColor(studio?ink:0xffb8f1db);info.setSingleLine();}
  if(key.isEmpty()){
  ImageView logo=new ImageView(this);logo.setImageResource(getApplicationInfo().icon);add(root,logo,-1).getLayoutParams().height=dp(96);
+ if(!secret.isEmpty()){
+  info.setText("Waiting for approval");
+  String code=pref.getString("approvalCode","");
+  TextView digits=add(root,label(code.isEmpty()?"Checking request…":code),-1);
+  digits.setTextSize(28);digits.setGravity(Gravity.CENTER);digits.setTypeface(wordmark);
+  TextView hint=add(root,label("Match this code with the person approving you. Pidge checks automatically and opens when approved."),-1);
+  hint.setGravity(Gravity.CENTER);
+  btn(root,"Check now",-1,()->{if(!busy){info.setText("Checking…");api(obj("op","poll","secret",secret));}});
+  btn(root,"Start over",-1,()->new AlertDialog.Builder(this).setMessage("Stop checking this code? Only approve a code still on your screen.").setNegativeButton("Keep waiting",null).setPositiveButton("Start over",(d,w)->{if(key.isEmpty()){clearRequest();draw();}}).show());
+  return;
+ }
  entry=add(root,field("Screen name"),-1);btn(root,"Create an account",-1,()->request(false));btn(root,"Link an existing account",-1,()->request(true));info.setText(secret.isEmpty()?"Choose a name, up to 16 characters.":"Checking for approval…");return;}
  if(!chat){find=add(root,field("Find a buddy..."),-1);watch(find,true);LinearLayout actions=add(root,box(true),-1);btn(actions,"Profile",0,this::profile);btn(actions,"Lobby",0,()->open("plaza"));}
  LinearLayout surface=root;
@@ -879,18 +890,46 @@ void wallChoices(String id,boolean mine){
  void watch(EditText e,boolean filter){e.addTextChangedListener(new android.text.TextWatcher(){public void afterTextChanged(android.text.Editable x){if(filter&&state!=null){last="";render(state);}else typed=x.length()>0?System.currentTimeMillis():0;}public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){}});}
  void open(String id){typed=0;seen=-1;wasTyping=false;room=id;chat=true;state=null;draw();api(obj("op","sync"));}
  public void onBackPressed(){if(inkFoot!=null){textMode(false);return;}if(chat){chat=false;draw();}else super.onBackPressed();}
- void request(boolean existing){if(busy)return;byte[] b=new byte[32];new java.security.SecureRandom().nextBytes(b);StringBuilder t=new StringBuilder();for(byte x:b)t.append(String.format("%02x",x));api(obj("op","request","name",entry.getText().toString().trim(),"secret",t.toString(),"existing",existing));}
+ void clearRequest(){
+  secret="";pref.edit().remove("pending").remove("approvalCode").apply();
+ }
+ void request(boolean existing){
+  if(busy||!secret.isEmpty())return;
+  String name=entry.getText().toString().trim();
+  if(name.isEmpty()||name.length()>16){info.setText("Choose a name, up to 16 characters.");return;}
+  byte[] b=new byte[32];new java.security.SecureRandom().nextBytes(b);
+  StringBuilder t=new StringBuilder();for(byte x:b)t.append(String.format("%02x",x));
+  secret=t.toString();pref.edit().putString("pending",secret).remove("approvalCode").apply();
+  draw();api(obj("op","request","name",name,"secret",secret,"existing",existing));
+ }
+ boolean staleApproval(JSONObject q){return q.has("secret")&&(!key.isEmpty()||!secret.equals(q.optString("secret")));}
  void api(JSONObject q){
  if(busy){if(q.has("file")){String dest=room;h.postDelayed(()->sendWhenReady(q,dest),150);return;}if(!q.optString("op").equals("sync"))info.setText("Still connecting. Try again in a moment.");return;}
  busy=true;String target=room;try{if(!q.has("to"))q.put("to",target);}catch(Exception ignored){}
- new Thread(()->{try{
+ new Thread(()->{int response=0;try{
  HttpURLConnection c=connect("api");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] bodyBytes=q.toString().getBytes("UTF-8");c.setFixedLengthStreamingMode(bodyBytes.length);try(OutputStream o=c.getOutputStream()){o.write(bodyBytes);}
- int status=c.getResponseCode();if(status!=200)throw new IOException(status==409?"Name taken. Try linking instead.":status==410?"Request expired. Try again.":status==404?"Name not found.":status==429?"Please wait a moment.":"Check your input ("+status+")");
+ int status=response=c.getResponseCode();if(status!=200)throw new IOException(status==409?"Name taken. Try linking instead.":status==410?"Request expired. Try again.":status==404?"Name not found.":status==429?"Please wait a moment.":"Check your input ("+status+")");
  JSONObject j=new JSONObject(new String(read(c.getInputStream()),"UTF-8"));
- runOnUiThread(()->{busy=false;if(isDestroyed())return;settleInk(q,true);if(q.has("file"))noticeFile("Attachment sent");if(j.has("code")){secret=q.optString("secret");pref.edit().putString("pending",secret).apply();info.setText("Match "+j.optString("code")+" on the approving device.");}
- else if(j.optBoolean("approved")){key=secret;secret="";pref.edit().putString("key",key).remove("pending").apply();draw();api(obj("op","sync"));}
+ runOnUiThread(()->{busy=false;if(isDestroyed())return;settleInk(q,true);if(q.has("file"))noticeFile("Attachment sent");if(staleApproval(q))return;
+ if(q.has("secret")&&j.optBoolean("approved")){
+  key=q.optString("secret");secret="";
+  pref.edit().putString("key",key).remove("pending").remove("approvalCode").apply();
+  draw();api(obj("op","sync"));
+ }else if(q.has("secret")){
+  String code=j.optString("code");
+  if(!code.isEmpty()&&!code.equals(pref.getString("approvalCode",""))){
+   pref.edit().putString("approvalCode",code).apply();draw();
+  }
+  info.setText("Waiting for approval");
+ }
  else if(target.equals(room)){toolResults(q,j);if(chat&&!q.optBoolean("tool")&&q.has("text")&&entry.getText().toString().equals(q.optString("text")))entry.setText("");state=j;render(j);if(q.optString("op").equals("profile"))Toast.makeText(this,"Profile saved",Toast.LENGTH_SHORT).show();if(q.optString("op").equals("buddy"))state=null;}});
- }catch(Exception e){runOnUiThread(()->{busy=false;if(isDestroyed())return;settleInk(q,false);if(q.has("file"))noticeFile("Upload not confirmed. Check the chat before retrying. "+e.getMessage());showTyping(false);info.setText(e.getMessage());if(String.valueOf(e.getMessage()).startsWith("Request expired")){secret="";pref.edit().remove("pending").apply();}});}}).start();}
+ }catch(Exception e){final int status=response;runOnUiThread(()->{busy=false;if(isDestroyed()||staleApproval(q))return;
+ if(q.has("secret")){
+  if(status==400||status==404||status==409||status==410){clearRequest();draw();info.setText(e.getMessage());}
+  else info.setText("Couldn’t connect. Retrying…");
+  return;
+ }
+ settleInk(q,false);if(q.has("file"))noticeFile("Upload not confirmed. Check the chat before retrying. "+e.getMessage());showTyping(false);info.setText(e.getMessage());});}}).start();}
  HttpURLConnection connect(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(base+path).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(20000);if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);return c;}
  byte[] read(InputStream in)throws Exception{try(InputStream s=in){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] a=new byte[16384];for(int n;(n=s.read(a))!=-1;){if(b.size()+n>8388608)throw new IOException("8 MB maximum");b.write(a,0,n);}return b.toByteArray();}}
  void render(JSONObject j){
