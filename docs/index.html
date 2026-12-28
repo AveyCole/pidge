@@ -62,6 +62,8 @@ textarea{height:166px;resize:vertical;font-size:15px}
 #letter .consent{display:flex;align-items:center;gap:9px;font-weight:normal;margin:16px 0}
 #consent{width:18px;height:18px;margin:0;accent-color:var(--plum);flex:none}
 #letter small{display:block;overflow-wrap:anywhere}
+#hostname{margin-bottom:4px}
+#serverNote{margin-bottom:15px;overflow-wrap:anywhere}
 #letter .sender{display:flex;align-items:center;gap:10px}
 .sender img{border-radius:10px}
 #sendGuide{width:100%;margin-bottom:12px}
@@ -86,23 +88,24 @@ textarea{height:166px;resize:vertical;font-size:15px}
 <dialog id="letter" aria-labelledby="letter-title">
 <button class="close" aria-label="Close" onclick="this.parentElement.close()">×</button>
 <h2 id="letter-title">Invite a friend</h2>
-<p>Send the download page and setup steps. Your friend will still need the server address from you and approval from its owner.</p>
+<p>Include your server address so your friend can request access. The server owner still approves each request.</p>
 <form id="guide">
 <label for="recipient">Friend’s email</label>
 <input type="email" inputmode="email" id="recipient" required maxlength="254" placeholder="friend@example.org" autocomplete="off" autocapitalize="none" spellcheck="false">
+<label for="hostname">Server address <span class="meta">(optional)</span></label>
+<input id="hostname" placeholder="chat.example.org" autocomplete="off" maxlength="150" autocapitalize="none" spellcheck="false" aria-describedby="serverNote">
+<small id="serverNote">Leave blank to send just the setup guide.</small>
 <div class="sender"><img alt="" src="pigeon.png" width="34" height="34"><div>From Pidge<small>columba@pidge.run.place</small></div></div>
 <label class="consent"><input id="consent" type="checkbox" required>My friend asked for the guide.</label>
 <button id="sendGuide" class="pill" type="submit">Email setup guide <span aria-hidden="true">→</span></button>
 <div id="result" role="status" aria-live="polite"></div>
-<small>One guide per address every 24 hours. Cloudflare, Pidge and Brevo process the address for delivery.</small>
+<small>One guide per address every 24 hours. Cloudflare, Pidge and Brevo process the email and server address for delivery.</small>
 </form>
-<details><summary>Share your server address separately</summary>
-<label for="hostname">Server hostname</label>
-<input id="hostname" placeholder="chat.example.org" autocomplete="off" maxlength="120" autocapitalize="none" spellcheck="false">
+<details><summary>Copy setup instructions</summary>
 <label for="preview">Message to copy</label>
 <textarea id="preview" readonly></textarea>
 <button class="plain" id="copy" disabled>Copy instructions</button>
 <small id="feedback" role="status"></small>
 </details>
 </dialog>
-<script src="devices.js?v=guide1"></script></body></html>
+<script src="devices.js?v=guide2"></script></body></html>

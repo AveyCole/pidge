@@ -53,11 +53,15 @@ function render(){
 }
 window.onhashchange=render;render();
 function compose(){
- const domain=q('#hostname').value.trim().toLowerCase();
- const valid=domain.length<=120&&/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain);
+ const field=q('#hostname'),raw=field.value.trim();
+ const domain=raw.toLowerCase().replace(/^https:\/\//,'').replace(/(?:\/pidge)?\/?$/,'');
+ const valid=/^[\x21-\x7e]+$/.test(raw)&&!/(^|\.)xn--/.test(domain)&&domain.length<=120&&/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain);
+ field.setCustomValidity(raw&&!valid?'Enter a hostname without a port, access code or custom path.':'');
+ q('#serverNote').textContent=valid?'Included in email: '+domain:raw?'Use just the hostname or Pidge HTTPS address.':'Leave blank to send just the setup guide.';
  const text=valid?'Come chat with me on Pidge!\n\nChoose your device at https://aveycole.github.io/pidge/\n\nServer hostname: '+domain+'\n\nPick a display name and request access. Let me know when you see the approval code so we can check it together.':'';
  q('#preview').value=text;q('#copy').disabled=!valid;
- q('#feedback').textContent=valid?'Share this directly with your friend.':'Enter just the hostname. Keep approval codes and keys private.';
+ q('#feedback').textContent=valid?'Share this directly with your friend.':'Enter a server address above to copy instructions.';
+ return valid?domain:'';
 }
 q('#hostname').oninput=compose;
 {
@@ -72,24 +76,25 @@ guide.oninput=()=>{result.textContent=''};
 guide.onsubmit=async event=>{
  event.preventDefault();
  if(sendGuide.disabled||!guide.reportValidity())return;
- const email=recipient.value.trim();
+ const email=recipient.value.trim(),server=compose();
+ if(!guide.reportValidity())return;
  result.className='';result.textContent='Sending…';
- recipient.disabled=consent.disabled=sendGuide.disabled=true;
+ q('#hostname').disabled=recipient.disabled=consent.disabled=sendGuide.disabled=true;
  const timer=new AbortController(),limit=setTimeout(()=>timer.abort(),50000);
  try{
   const response=await fetch('https://pidge-invites.pages.dev/guide',{
    method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',
-   redirect:'error',signal:timer.signal,body:JSON.stringify({email})
+   redirect:'error',signal:timer.signal,body:JSON.stringify({email,server})
   });
   if(response.status===202&&(await response.json()).accepted===true){
-   guide.reset();result.className='ok';result.textContent='Guide sent. Share your server address with your friend separately.';
+   recipient.value='';consent.checked=false;result.className='ok';result.textContent=server?'Guide sent with '+server+'.':'Guide sent. Share your server address separately.';
   }else{
-   result.textContent=({400:'Check the email address.',429:'Sending limit reached. Please wait or copy the instructions below.'})[response.status]||'Couldn’t confirm sending. Check before retrying or copy the instructions below.';
+   result.textContent=({400:'Check the email and server address.',429:'Sending limit reached. Please wait or copy the instructions below.'})[response.status]||'Couldn’t confirm sending. Check before retrying or copy the instructions below.';
   }
  }catch{result.textContent='Couldn’t confirm sending. Check before retrying or copy the instructions below.'}
- finally{clearTimeout(limit);recipient.disabled=consent.disabled=sendGuide.disabled=false;if(!letter.open)guide.reset()}
+ finally{clearTimeout(limit);q('#hostname').disabled=recipient.disabled=consent.disabled=sendGuide.disabled=false;if(!letter.open){guide.reset();compose()}}
 };
-letter.addEventListener('close',()=>{if(!sendGuide.disabled){guide.reset();result.textContent=''}});
+letter.addEventListener('close',()=>{if(!sendGuide.disabled){guide.reset();compose();result.textContent=''}});
 window.addEventListener('hashchange',()=>{if(location.hash==='#invite')openGuide()});
 if(location.hash==='#invite')openGuide();
 }
