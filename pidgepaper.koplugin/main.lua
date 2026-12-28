@@ -135,13 +135,13 @@ local function fetch(path,token,payload,photo)
 end
 function Ink:init()
     self.dimen=Screen:getSize()
-    self.ges_events={InkTap={Range:new{ges="tap",range=self.dimen}},InkSwipe={Range:new{ges="swipe",range=self.dimen}}}
+    self.ges_events={InkPan={Range:new{ges="pan",range=self.dimen}},InkUp={Range:new{ges="pan_release",range=self.dimen}},InkTap={Range:new{ges="tap",range=self.dimen}},InkSwipe={Range:new{ges="swipe",range=self.dimen}}}
     self.size=G_reader_settings:readSetting("paper_size") or 1
     self.auto=G_reader_settings:readSetting("paper_auto")~=false
     self.hits={};self.seen={};self.drafts={};self.state={};self.room="plaza"
     self.status="Opening Lobby…"
     self.refresh=function()
-        if self.picking then self:later();return end
+        if self.picking or self.sketch then self:later();return end
         if self.dead or not self.auto then return end
         if UI:getTopmostVisibleWidget()==self and not self.busy then self:request() else self:later() end
     end
@@ -283,6 +283,72 @@ function Ink:profile()
         end
     end
 end
+local function exportInk(strokes)
+    local bit=require("bit")
+    local function be(n) return string.char(bit.band(bit.rshift(n,24),255),bit.band(bit.rshift(n,16),255),bit.band(bit.rshift(n,8),255),bit.band(n,255)) end
+    local function chunk(tag,s)
+        local t=tag..s
+        local crc=-1
+        for i=1,#t do
+            crc=bit.bxor(crc,t:byte(i))
+            for k=1,8 do crc=bit.bxor(bit.rshift(crc,1),bit.band(crc,1)==1 and 0xedb88320 or 0) end
+        end
+        return be(#s)..t..be(bit.bnot(crc))
+    end
+    local bytes={}
+    for j=0,127 do
+        bytes[#bytes+1]=0
+        for col=0,31 do bytes[#bytes+1]=255 end
+    end
+    for _,stroke in ipairs(strokes) do
+        for _,pt in ipairs(stroke) do
+            for j=math.max(0,pt[2]-1),math.min(127,pt[2]+1) do
+                for k=math.max(0,pt[1]-1),math.min(255,pt[1]+1) do
+                    local pos=2+j*33+math.floor(k/8)
+                    bytes[pos]=bit.band(bytes[pos],bit.bnot(128/2^(k%8)))
+                end
+            end
+        end
+    end
+    local a,b=1,0
+    for i,v in ipairs(bytes) do a=(a+v)%65521;b=(b+a)%65521;bytes[i]=string.char(v) end
+    local raw=string.char(137,80,78,71,13,10,26,10)..chunk("IHDR",be(256)..be(128)..string.char(1,0,0,0,0))..chunk("IDAT",string.char(120,1,1,128,16,127,239)..table.concat(bytes)..be(b*65536+a))..chunk("IEND","")
+    local alpha="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local out={}
+    for i=1,#raw,3 do
+        local n=raw:byte(i)*65536+(raw:byte(i+1) or 0)*256+(raw:byte(i+2) or 0)
+        for j=0,3 do local k=math.floor(n/64^(3-j))%64+1;out[#out+1]=i+j-1>#raw and "=" or alpha:sub(k,k) end
+    end
+    return table.concat(out)
+end
+function Ink:onInkPan(_,g)
+    if not self.sketch or not self.rectInk or not g.pos then return false end
+    local l,t,z=unpack(self.rectInk)
+    local x,y=math.floor((g.pos.x-l)/z),math.floor((g.pos.y-t)/z)
+    if x<0 or y<0 or x>=256 or y>=128 then self.stroke=nil;return true end
+    if not self.stroke then self.stroke={};table.insert(self.sketch,self.stroke) end
+    local prev=self.stroke[#self.stroke] or {x,y}
+    local steps=math.max(1,math.abs(prev[1]-x),math.abs(prev[2]-y))
+    for i=1,steps do table.insert(self.stroke,{math.floor(prev[1]+(x-prev[1])*i/steps),math.floor(prev[2]+(y-prev[2])*i/steps)}) end
+    self:redraw();return true
+end
+function Ink:onInkUp() self.stroke=nil;return self.sketch~=nil end
+function Ink:extras()
+    local function command(cmd) self:act{op="send",text="/"..cmd} end
+    menu("Pidge",{
+        {"Draw a note",function() self.sketch={};self:redraw() end},
+        {"The Roost",function() self.wire=0;self:redraw() end},
+        {"Household board",function()
+            local list={{"Create board",function() command("board") end},{"View notes",function() command("pins") end}}
+            for _,v in ipairs({{"Pin note","pin"},{"Done","done"},{"Reopen","reopen"},{"Unpin","unpin"},{"Invite buddy with history","invitebuddy"}}) do
+                local label,cmd=v[1],v[2]
+                list[#list+1]={label,function() ask(label,"",function(s) command(cmd.." "..s) end) end}
+            end
+            menu("Household board",list)
+        end},
+        {"Settings and profile",function() self:settings() end}
+    })
+end
 function Ink:settings()
     menu("Pidge Paper",{
         {"Profile",function() self:profile() end},
@@ -349,11 +415,12 @@ function Ink:latest()
     self.anchor=nil;self.seen[self.room]=(self.state.latest or {})[self.room] or 0;self:redraw()
 end
 function Ink:onInkSwipe(_,g)
-    if self.picking then return true end
+    if self.picking or self.sketch or self.wire then self.stroke=nil;return true end
     if g.direction=="south" or g.direction=="east" then self:older() else self:latest() end
     return true
 end
 function Ink:onInkTap(_,g)
+    if self.sketch then self.stroke=nil;self:onInkPan(nil,g);self.stroke=nil end
     for _,a in ipairs(self.hits) do
         if g.pos.x>=a[1] and g.pos.x<a[1]+a[3] and g.pos.y>=a[2] and g.pos.y<a[2]+a[4] then
             a[5]();break
@@ -389,6 +456,63 @@ function Ink:paintTo(bb,x,y)
         touch(l,t,width,bar,fn)
     end
     bb:paintRect(x,y,w,h,white)
+    if self.sketch then
+        local z=math.min((w-4*pad)/256,(h-4*bar)/128)
+        local l=math.floor((w-256*z)/2)
+        local t=math.floor((h-128*z)/2)
+        self.rectInk={x+l,y+t,z}
+        rect(l-2,t-2,math.floor(256*z)+4,math.floor(128*z)+4,white,0)
+        label("Draw a note   ·   "..nameOf(self.state,self.room),pad,pad,w-2*pad,bar,19,true)
+        for _,stroke in ipairs(self.sketch) do for _,pt in ipairs(stroke) do
+            bb:paintRect(x+l+math.floor(z*pt[1]),y+t+math.floor(z*pt[2]),math.ceil(z*2),math.ceil(z*2),black)
+        end end
+        local col=math.floor((w-5*pad)/4)
+        local function done() self.sketch=nil;self.stroke=nil;self.rectInk=nil;self:redraw() end
+        control("Back",pad,h-bar-pad,col,done)
+        control("Undo",2*pad+col,h-bar-pad,col,function() table.remove(self.sketch);self.stroke=nil;self:redraw() end)
+        control("Clear",3*pad+2*col,h-bar-pad,col,function() self.sketch={};self.stroke=nil;self:redraw() end)
+        control("Send",4*pad+3*col,h-bar-pad,col,function()
+            if #self.sketch==0 or self.busy or self.queued then info("Draw a note and wait for refresh to finish.");return end
+            local file=exportInk(self.sketch);done();self:act{op="send",filename="Drawing.png",file=file}
+        end,true)
+        return
+    end
+    if self.wire then
+        local art={"............dddd......","...........dssssdd....","..........dsssgggsd...","..........dsssodod....","..........dsssoosswwbb","..........dssssssdbb..",".........dtttttttd....","........dggttppptd....",".......dllllgtttggd...","......dlgggllgggggd...",".....dglddggglggggd...","....dgldggddgglggd....","...dgldggdggggggsd....","..dssggddggggsssd.....","ddssssssssssdddsd.....","dddddddddssddd........",".........b...b........","........bbb.bbb......."}
+        local birds={}
+        for _,u in ipairs(self.state.people or {}) do if u.buddy and u.id~=self.state.id and u.status~="room" then birds[#birds+1]=u end end
+        local cols=3
+        local size=math.floor((w-4*pad)/cols)
+        local rows=math.max(1,math.floor((h-2*bar-4*pad)/(px(112))))
+        local per=rows*cols
+        label("The Roost",pad,pad,w-2*pad,bar,22,true)
+        for _,i in ipairs({1,w-2*pad}) do bb:paintRect(x+i+pad,y+bar+pad,line*3,h-2*bar-4*pad,black) end
+        for r=0,rows-1 do
+            local base=bar+2*pad+r*px(112)+px(55)
+            for a=pad,w-pad do bb:paintRect(x+a,y+base+math.floor(px(28)*a/w*(1-a/w)),1,line,black) end
+        end
+        if #birds==0 then label("Add buddies to see them here.",pad,bar+pad,w-2*pad,bar,15) end
+        for i=0,per-1 do
+            local u=birds[self.wire*per+i+1]
+            if not u then break end
+            local l=2*pad+i%cols*size
+            local t=bar+2*pad+math.floor(i/cols)*px(112)
+            local z=math.max(1,math.floor(math.min(size/24,px(3))))
+            local perch=t+px(i%3==1 and 62 or 59)
+            for j,s in ipairs(art) do for k=1,#s do
+                local v=s:sub(k,k)
+                if v~="." then
+                    local col=v=="d" and black or v=="w" and white or BB.Color8(u.status=="offline" and 190 or v=="g" and 160 or 92)
+                    bb:paintRect(x+l+math.floor(size/2)+(k-12)*z,y+perch+(j-19)*z,z,z,col)
+                end
+            end end
+            label(u.name,l,perch+line,size,px(21),15,true);label(u.status,l,perch+px(22),size,px(19),13)
+            touch(l,t,size,px(108),function() self.wire=nil;self:go(u.id) end)
+        end
+        control("Back",pad,h-bar-pad,math.floor(w/2)-2*pad,function() self.wire=nil;self:redraw() end)
+        if #birds>per then control("More",math.floor(w/2),h-bar-pad,math.floor(w/2)-2*pad,function() self.wire=(self.wire+1)%math.ceil(#birds/per);self:redraw() end) end
+        return
+    end
     if self.picking then
         local cols=w>h and 10 or 8
         local step=math.floor(math.min((w-2*pad)/cols,(h-bar-3*pad)/(80/cols)))
@@ -413,7 +537,7 @@ function Ink:paintTo(bb,x,y)
     local bottom=h-pad-bar-gap
     control("Buddies"..((self.unread or 0)>0 and " •" or ""),pad,pad,left,function() self:buddies() end)
     label(nameOf(self.state,self.room),pad+left+gap,pad,w-left-right-2*(pad+gap),bar,21,true)
-    control("Menu",w-pad-right,pad,right,function() self:settings() end)
+    control("Menu",w-pad-right,pad,right,function() self:extras() end)
     local col=math.floor((w-2*pad-2*gap)/3)
     control("Close",pad,h-pad-bar,col,function()
         if self.queued or self.sending then info("Finishing your send. Please wait.");return end

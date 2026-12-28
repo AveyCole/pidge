@@ -171,6 +171,7 @@ partial class Pidge:Form{
  var brand=label(pixel?"PIDGE":"Pidge",64,9,pixel?(login?273:155):122,43);brand.Font=studio?face(logoIndex,21):glass?face(pairing*2,23):new Font(Font.FontFamily,19,FontStyle.Bold);brand.ForeColor=studio?blue:glass?blue:Color.Navy;
  if(pixel){brand.UseCompatibleTextRendering=true;brand.Font=new Font(fonts.Families[0],login?26:19,FontStyle.Regular,GraphicsUnit.Pixel);brand.ForeColor=pocket?ink:paper;}
  var menu=settingsMenu=new ContextMenuStrip{Font=Font};attachmentMenu.Font=Font;
+ if(!login){menu.Items.Add("The Roost",null,(o,e)=>showRoost());menu.Items.Add("Draw a note",null,(o,e)=>drawNote());}
  var themes=new ToolStripMenuItem("Theme");menu.Items.Add(themes);
  foreach(string mode in new[]{"Plum","Fern","Nightshift","Classic","Glass","Post","Pocket"}){
  var option=new ToolStripMenuItem(mode){Checked=style==mode.ToLowerInvariant()};option.Click+=(s,e)=>choose(mode.ToLowerInvariant());themes.DropDownItems.Add(option);}
@@ -183,7 +184,7 @@ partial class Pidge:Form{
  foreach(string tone in new[]{"Mint","Peach","Sky","Lilac","Off"})backgrounds.DropDownItems.Add(tone,null,(o,e)=>wallAction("wall "+tone.ToLowerInvariant()));
  menu.Items.Add("Record voice clip…",null,(o,e)=>recordVoice());
  var tools=new ToolStripMenuItem("Messenger tools");menu.Items.Add(tools);
- foreach(var item in new[]{"Guide|help","Wink|wink heart","Search|find ","By date|date ","Older|older","Return to live|live","Create room|room ","Invite to room|invitebuddy ","Members|members","Text style|style bold plum","Background|wall mint","Away|away ","Auto reply|reply ","Back|back","Invisible|invisible on","Now playing|playing ","Group|group ","Collapse|fold ","Expand|unfold ","Buddy sounds|sounds on","Watch buddy|watch on","Save photo shortcut|stamp ","Use shortcut|use "}){
+ foreach(var item in new[]{"Create household board|board","View pinned notes|pins","Pin note|pin ","Mark done|done ","Reopen note|reopen ","Unpin note|unpin ","Guide|help","Wink|wink heart","Search|find ","By date|date ","Older|older","Return to live|live","Create room|room ","Invite to room|invitebuddy ","Members|members","Text style|style bold plum","Background|wall mint","Away|away ","Auto reply|reply ","Back|back","Invisible|invisible on","Now playing|playing ","Group|group ","Collapse|fold ","Expand|unfold ","Buddy sounds|sounds on","Watch buddy|watch on","Save photo shortcut|stamp ","Use shortcut|use "}){
  string[] pair=item.Split('|');tools.DropDownItems.Add(pair[0],null,(o,e)=>{if(entry.TextLength>0){info.Text="Finish your draft first.";return;}entry.Text="/"+pair[1];entry.SelectionStart=entry.TextLength;entry.Focus();});
  }
  }
@@ -218,7 +219,7 @@ partial class Pidge:Form{
  button("Add selected buddy",14,476,197,()=>{var r=pals.SelectedItem as R;if(custom&&(r==null||r.buddy)){search.Focus();search.SelectAll();info.Text="Find a buddy, select their name, then add them.";return;}if(r!=null)call(new{op="buddy",to=r.id});});
  log=put(new Conversation(this){Font=studio?face(bodyIndex,12):glass?face(pairing*2+1,12):new Font(pixel?"Consolas":"Verdana",11)},222,66,618,311);
  if(!studio)rounded(log,fern||night?3:18);log.ContextMenuStrip=attachmentMenu;
- var attachAction=button("Attach",746,386,94,attach);
+ var attachAction=button("Attach",746,386,94,chooseAttachment);
  var nudgeAction=button("Nudge",746,431,94,()=>call(new{op="nudge",to=room}));
  if(!studio){attachAction.Height=28;nudgeAction.SetBounds(746,418,94,28);button("Smileys",746,450,94,ShowSmileys).Height=28;}
  composer=put(new Panel{BackColor=pixel||studio?paper:Color.White},222,386,514,124);
@@ -346,3 +347,136 @@ partial class Pidge:Form{
  }
 }
 
+
+partial class Pidge {
+ Form pigeonWindow(string caption,int w,int h){
+  return new Form{Text=caption,Icon=Icon,Font=Font,ClientSize=new Size(w,h),BackColor=side,ForeColor=ink,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
+ }
+ Button perchButton(Form f,string text,int x,int y,int w,Action run){
+  var b=new Button{Text=text,BackColor=paper,ForeColor=ink,FlatStyle=FlatStyle.Flat};b.FlatAppearance.BorderSize=0;b.SetBounds(x,y,w,36);b.Click+=(s,e)=>run();f.Controls.Add(b);return b;
+ }
+ void chooseAttachment(){
+  using(var f=pigeonWindow("Pidge",250,158)){
+   Action next=null;
+   perchButton(f,"Draw a note",12,12,226,()=>{next=drawNote;f.Close();});
+   perchButton(f,"Attach photo or file",12,60,226,()=>{next=attach;f.Close();});
+   perchButton(f,"The Roost",12,108,226,()=>{next=showRoost;f.Close();});
+   f.ShowDialog(this);if(next!=null)next();
+  }
+ }
+ void drawNote(){
+  string dest=room;
+  using(var f=pigeonWindow("Draw a note",688,436))
+  using(var page=new Bitmap(656,328))
+  using(var g=Graphics.FromImage(page))
+  using(var pen=new Pen(Color.FromArgb(36,32,57),4)){
+   var history=new Queue<Bitmap>();
+   var pad=new PictureBox{Image=page,Cursor=Cursors.Cross};pad.SetBounds(16,48,656,328);f.Controls.Add(pad);
+   g.Clear(Color.White);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+   pen.StartCap=pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
+   Point previous=Point.Empty;bool drawing=false;
+   Action save=()=>{if(history.Count==10)history.Dequeue().Dispose();history.Enqueue((Bitmap)page.Clone());};
+   pad.MouseDown+=(s,e)=>{if(e.Button!=MouseButtons.Left)return;save();drawing=true;previous=e.Location;using(var b=new SolidBrush(pen.Color))g.FillEllipse(b,e.X-pen.Width/2,e.Y-pen.Width/2,pen.Width,pen.Width);pad.Invalidate();};
+   pad.MouseMove+=(s,e)=>{if(!drawing||e.Button!=MouseButtons.Left)return;g.DrawLine(pen,previous,e.Location);previous=e.Location;pad.Invalidate();};
+   pad.MouseUp+=(s,e)=>drawing=false;
+   int[] colors={0x242039,0xbd3272,0xc35c19,0x247661,0x356dcc,0x7853bb,0xffffff};
+   string[] names={"Ink","Berry","Orange","Forest","Blue","Purple","Eraser"};
+   var chips=new Button[7];
+   for(int i=0;i<7;i++){
+    int k=i;var c=Color.FromArgb(colors[k]|unchecked((int)0xff000000));
+    var b=chips[i]=perchButton(f,names[i],16+i*94,6,90,()=>{
+     pen.Color=c;pen.Width=k==6?22:4;
+     for(int j=0;j<7;j++)chips[j].Text=(k==j?"• ":"")+names[j];
+    });b.BackColor=c;b.ForeColor=i==6?Color.Black:Color.White;
+   }
+   chips[0].Text="• Ink";
+   var status=new Label{TextAlign=ContentAlignment.MiddleLeft};status.SetBounds(210,388,335,36);f.Controls.Add(status);
+   perchButton(f,"Undo",16,388,90,()=>{if(history.Count==0)return;var stack=history.ToArray();history.Clear();foreach(var img in stack.Take(stack.Length-1))history.Enqueue(img);using(var last=stack.Last())g.DrawImageUnscaled(last,0,0);pad.Invalidate();});
+   perchButton(f,"Clear",110,388,90,()=>{save();g.Clear(Color.White);pad.Invalidate();});
+   perchButton(f,"Send",552,388,120,()=>{
+    if(busy||dest!=room){status.Text="Chat updating. Try again shortly.";return;}
+    bool blank=true;
+    for(int y=0;y<page.Height&&blank;y++)for(int x=0;x<page.Width;x++)if(page.GetPixel(x,y).ToArgb()!=-1){blank=false;break;}
+    if(blank){status.Text="Draw something first.";return;}
+    using(var stream=new MemoryStream()){page.Save(stream,System.Drawing.Imaging.ImageFormat.Png);call(new{op="send",to=dest,filename="Drawing.png",file=Convert.ToBase64String(stream.ToArray())});}
+    f.Close();
+   });
+   f.ShowDialog(this);foreach(var img in history)img.Dispose();
+  }
+ }
+ static readonly string[] birdPixels={"............dddd......","...........dssssdd....","..........dsssgggsd...","..........dsssodod....","..........dsssoosswwbb","..........dssssssdbb..",".........dtttttttd....","........dggttppptd....",".......dllllgtttggd...","......dlgggllgggggd...",".....dglddggglggggd...","....dgldggddgglggd....","...dgldggdggggggsd....","..dssggddggggsssd.....","ddssssssssssdddsd.....","dddddddddssddd........",".........b...b........","........bbb.bbb......."};
+ class Wire:Panel{public Wire(){DoubleBuffered=true;}}
+ void showRoost(){
+  using(var f=pigeonWindow("The Roost",536,364))
+  using(var pulse=new Timer{Interval=450}){
+   var wire=new Wire{Dock=DockStyle.Fill,BackColor=paper,Cursor=Cursors.Hand,AutoScroll=true};f.Controls.Add(wire);
+   R[] birds=new R[0];int beat=0;
+   Action refreshPerch=()=>{
+    birds=data==null||data.people==null?new R[0]:data.people.Where(p=>p.buddy&&p.status!="room"&&p.id!=data.id).ToArray();
+    wire.AutoScrollMinSize=new Size(0,60+((birds.Length+3)/4)*144);beat++;wire.Invalidate();
+   };
+   wire.Paint+=(s,e)=>{
+    var g=e.Graphics;int w=wire.ClientSize.Width,h=wire.ClientSize.Height;
+    Color dark=Color.FromArgb(42,44,69);
+    using(var b=new SolidBrush(dark)){
+     Action<int,int,int,int,int> block=(x,y,a,z,rgb)=>{b.Color=Color.FromArgb(rgb|unchecked((int)0xff000000));g.FillRectangle(b,x,y,a,z);};
+     for(int y=0;y<h;y+=4){
+      float t=Math.Min(1,y/(h*.84f));b.Color=Color.FromArgb((int)(129+126*t),(int)(191+40*t),(int)(227-28*t));g.FillRectangle(b,0,y,w,4);
+     }
+     foreach(var cloud in new[]{new Point(212,32),new Point(390,15),new Point(53,169),new Point(300,186)}){
+      int a=cloud.X,v=cloud.Y;
+      block(a,v,84,6,0xe4f3f6);block(a+12,v-7,57,8,0xfff9ec);block(a+24,v-13,27,6,0xfff9ec);block(a+70,v-3,23,4,0xfff9ec);block(a-19,v+3,16,3,0xe4f3f6);
+     }
+     for(int x=0;x<w;x+=32){int y=h-28-(x*7%31);block(x,y,32,64,0xcbacac);block(x+4,y-6,8,7,0xcbacac);}
+     for(int x=-22;x<w;x+=66){
+      int y=h-13-(x+30)*11%15;block(x,y,66,44,0x71647c);block(x+9,y-19,8,16,0x574e66);
+      for(int j=0;j<7;j++)block(x+j*4,y-j*3,66-j*8,4,0x514960);
+      for(int j=0;j<4;j++)block(x+7+j*14,y+6,6,8,j==1?0xffd588:0x403e56);
+     }
+     g.TranslateTransform(0,wire.AutoScrollPosition.Y);
+     int rows=Math.Max(2,(birds.Length+3)/4);
+     for(int r=0;r<rows;r++){
+      int y=84+144*r;
+      for(int x=0;x<w;x+=2){
+       double a=(x-22.0)/(w-44);int sag=(int)(80*a*(1-a));
+       block(x,y+sag,2,2,0x343449);block(x,y-6+sag,2,1,0x696279);
+      }
+     }
+     foreach(int x in new[]{19,w-28}){
+      block(x,54,10,rows*144+100,0x503e49);block(x+2,55,3,rows*144+100,0x926258);
+      for(int r=0;r<rows;r++){
+       int y=84+r*144;
+       block(x-13,y+1,36,6,0x64454a);block(x-13,y,36,2,0xa67860);
+       foreach(int j in new[]{x-10,x+13}){block(j,y-10,6,10,0x404152);block(j-1,y-8,8,3,0x94c4bf);}
+      }
+     }
+     b.Color=dark;using(var bold=new Font(Font,FontStyle.Bold)){
+      g.DrawString("The Roost",bold,b,16,12);g.DrawString(birds.Count(p=>p.status=="online")+" online",Font,b,122,12);
+      if(birds.Length==0)g.DrawString("Add a buddy to see them here.",Font,b,100,125);
+      for(int i=0;i<birds.Length;i++){
+       var u=birds[i];int col=i%4,x=34+col*(w-68)/4,cx=x+(w-68)/8;
+       double a=(cx-22.0)/(w-44);int y=84+i/4*144+(int)(80*a*(1-a));
+       bool off=u.status=="offline",away=u.status=="away";int hop=!off&&!away&&(beat+i)%10==0?5:0;
+       int[] pal={0x302e48,0x556282,0x95a6bd,0xc2cfda,new[]{0x237c78,0x456c92,0x277771}[(u.id.GetHashCode()&65535)%3],0x845687,0xffffff,0xf39a3e,0xd46b55};
+       int[] gray={0x514f61,0x77768a,0xa3a3b0,0xd3d0cc,0x77768a,0x67637a,0xeeeeec,0x49455a,0x986768};
+       for(int j=0;j<18;j++)for(int k=0;k<22;k++){
+        int n="dsgltpwob".IndexOf(birdPixels[j][k]);if(n<0)continue;
+        if((off||away)&&n==7)n=j==3?0:1;
+        
+        if(off&&j>=16)continue;
+        int dy=off?Math.Min(17,j+3):away&&j<6?j+1:j;
+        block(cx-33+(col%2==0?k:21-k)*3,y-54+dy*3-hop,3,3,off?gray[n]:pal[n]);
+       }
+       var flags=TextFormatFlags.HorizontalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
+       TextRenderer.DrawText(g,u.name,bold,new Rectangle(x,y+8,(w-68)/4,20),dark,flags);
+       TextRenderer.DrawText(g,u.status,Font,new Rectangle(x,y+28,(w-68)/4,20),dark,flags);
+      }
+     }
+    }
+   };
+   wire.MouseClick+=(s,e)=>{int w=wire.ClientSize.Width-68,y=e.Y-wire.AutoScrollPosition.Y-24,x=e.X-34,i=y/144*4+x*4/w;
+    if(y<0||x<0||x>=w||i>=birds.Length||busy)return;var id=birds[i].id;f.Close();change(id);};
+   pulse.Tick+=(s,e)=>refreshPerch();refreshPerch();pulse.Start();f.ShowDialog(this);pulse.Stop();
+  }
+ }
+}

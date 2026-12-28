@@ -50,6 +50,7 @@ static void fjoin(void){
 #ifdef GEKKO
 #include "wii/portraits.inc"
 #endif
+static char inkFile[5900];
 static void fsubmit(const char *op,const char *to){
  if(fbusy||tl.live)return;
 #ifdef __3DS__
@@ -73,6 +74,7 @@ static void fsubmit(const char *op,const char *to){
 #ifdef GEKKO
  if(!*to&&!strcmp(op,"sync"))requestFaces(tl.body,sizeof tl.body);
 #endif
+ if(*inkFile&&!strcmp(op,"send"))snprintf(tl.body,sizeof tl.body,"{\"emoji\":1,\"op\":\"send\",\"to\":\"%s\",\"filename\":\"Drawing.png\",\"file\":\"%s\"}",to,inkFile);
  tl.result=NULL;fdone=tl.stop=0;fnext=NTIME+3500;
 #ifdef GEKKO
  fbusy=LWP_CreateThread(&fthread,flwp,NULL,fstack,sizeof fstack,62)==0;

@@ -1,5 +1,31 @@
 # Pidge
 
+## Drawing, The Roost and household notes
+
+Update the server first. Restart the Pidge service once so it can add the notes table. Keep your existing database.
+
+- **Windows** — Click Attach for Draw a note and The Roost. The Pidge logo also opens the tools menu.
+- **Android and G2** — Tap the paperclip or + for drawing, attachments, The Roost and board commands.
+- **Wii and 3DS** — Open Messenger tools in chat. Draw with the Wii pointer while holding A or with the 3DS stylus. Tap Erase, Undo, Clear or Send. The Roost shows presence from the most recent chat refresh. Return to chat to refresh.
+- **KOReader** — Open Menu from Pidge Paper. The sketchpad uses monochrome ink. E-ink refresh speed varies.
+- **Web and Home** — Use the pencil button to draw, open The Roost or manage the board.
+
+Drawings are sent as ordinary PNG photos. Clients without inline photos get their usual attachment treatment. The Roost uses your buddy list and presence data. Windows and Android let you open a chat from a pigeon.
+
+### Private household board
+
+Send `/board` once to create your private **#Household** room. Open it from Buddies. Other devices linked to your account share access. Add a buddy with `/invitebuddy Sam`. Invited members can read the entire room history. Check membership with `/members`. Anyone in a private room may pin and check off notes. Only the note author or room owner can unpin one.
+
+| Send inside the room | Result |
+| --- | --- |
+| `/pin Buy milk` | Add a numbered note |
+| `/pins` | Show current notes and their numbers |
+| `/done 1` | Mark note 1 complete |
+| `/reopen 1` | Put it back on the list |
+| `/unpin 1` | Remove the pin while keeping room history |
+
+Each private room has its own board. It holds 24 notes of up to 140 characters each. The list is stored on the server. Run /pins again to bring it back into view. These commands also work with ! in place of / on limited keyboards.
+
 ### Smileys and Pidge Paper
 
 Update the server first. Open Smileys on Windows or Android. In the message keyboard press 2 on Wii or X on 3DS. All four use 80 images. Older console clients receive readable names. See [credits](desktop/smileys/CREDITS.txt).

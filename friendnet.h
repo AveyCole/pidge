@@ -27,7 +27,7 @@ static struct {
  mbedtls_ctr_drbg_context rng;
  int fd,init,live,tx,got,need;
  volatile int stop;
- char secret[65],mine[13],op[12],to[13],body[1280],err[48];
+ char secret[65],mine[13],op[12],to[13],body[6400],err[48];
  unsigned char seed[32],out[144],in[144];
  char response[196608];
  cJSON *result;
@@ -196,7 +196,7 @@ static unsigned char photoFrame[640*480*2] __attribute__((aligned(32)));
 static char photoRequest[33];
 #endif
 static int frequest(int ws){
- char hdr[1800],key[84],accept[64],v[96];unsigned char randbuf[16],sha[20];size_t n;
+ char hdr[7200],key[84],accept[64],v[96];unsigned char randbuf[16],sha[20];size_t n;
  if(tl.fd<0&&!fopen_tls())return 0;
  fend=NTIME+12000;
  if(ws){

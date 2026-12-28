@@ -1,11 +1,13 @@
 /* Selection only sends a command after the user picks an action. */
 typedef struct { const char *name,*action; } Tool;
 static const Tool sections[]={
+ {"Draw a note","draw"},{"The Roost","roost"},
  {"Backgrounds","wall"},{"Winks and nudges","react"},{"Status and replies","status"},
  {"Buddy groups and sounds","buddy"},{"Private rooms","room"},{"Text style","style"},
- {"Search and history","search"},{"Photo shortcuts","stamp"},{0}};
+ {"Search and history","search"},{"Photo shortcuts","stamp"},{"Household board","board"},{0}};
 static const Tool statusTools[]={{"Set away message","?away"},{"Back online","back"},{"Invisible","invisible on"},{"Show presence","invisible off"},{"Reply with away message","reply on"},{"Custom auto reply","?reply"},{"Disable auto reply","reply off"},{"Now playing","?playing"},{"Clear song","playing off"},{0}};
 static const Tool buddyTools[]={{"Group this buddy","?group"},{"Remove from group","group off"},{"Collapse group","?fold"},{"Expand group","?unfold"},{"All buddy sounds on","sounds on"},{"All buddy sounds off","sounds off"},{"Watch this buddy","watch on"},{"Stop watching buddy","watch off"},{0}};
+static const Tool boardTools[]={{"Create household board","board"},{"View pinned notes","pins"},{"Pin a note","?pin"},{"Mark done","?done"},{"Reopen note","?reopen"},{"Unpin note","?unpin"},{0}};
 static const Tool roomTools[]={{"Create private room","?room"},{"Invite buddy to room","@invite"},{"List members","members"},{"Leave this room","!leave"},{0}};
 static const Tool reactTools[]={{"Heart","wink heart"},{"Wave","wink wave"},{"Star","wink star"},{"Nudge","nudge"},{0}};
 static const Tool searchTools[]={{"Find text","?find"},{"Date   YYYY MM DD","?date"},{"Older messages","older"},{"Return to live chat","live"},{0}};
@@ -42,13 +44,17 @@ static int chooseTool(const char *title,const Tool *items,int flags){
  return -2;
 }
 static int toolSending;
+#include "inkpad.inc"
 static int runTools(void){
  static Tool list[65];static char labels[64][48];
  int flags=0;
  for(;;){
   int s=chooseTool("Messenger tools",sections,-1);
   if(s<0)return s;
-  const Tool *pages[]={NULL,reactTools,statusTools,buddyTools,roomTools,styleTools,searchTools,stampTools};
+  if(s==0)return inkPad();
+  if(s==1)return wireView();
+  s-=2;
+  const Tool *pages[]={NULL,reactTools,statusTools,buddyTools,roomTools,styleTools,searchTools,stampTools,boardTools};
   Tool wall[12]={{"Choose chat photo","@photo"},{"Mint","wall mint"},{"Peach","wall peach"},{"Sky","wall sky"},{"Lilac","wall lilac"},{"Default background","wall off"}};
   int count=6;
   if(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(fdata,"offered")))wall[count++]=(Tool){"Use shared photo","followwall"};
@@ -59,7 +65,7 @@ static int runTools(void){
   const Tool *items=s?pages[s]:wall;
   int i;
   while(1){
-   i=chooseTool(sections[s].name,items,s==5?flags:-1);
+   i=chooseTool(sections[s+2].name,items,s==5?flags:-1);
    if(s!=5||i<0||i>=8)break;
    if(i>=3&&i<=4)flags&=~(24&~(1<<i));
    if(i>=5)flags&=~(224&~(1<<i));

@@ -76,3 +76,23 @@ body[data-t=glass]{--ink:#163e62;--panel:#edf8ff;--line:#79abc6;background:radia
 [data-t=glass] #gate{background:linear-gradient(#a7dfff,#effaff 50%,white)}
 [data-t=glass] #gate h1{font-family:'Segoe UI';font-weight:500}
 #toast{position:fixed;z-index:30;bottom:8%;background:#202c43;color:white;padding:12px}
+
+.perchModal{position:fixed;inset:0;display:grid;place-items:center;background:#171528aa;z-index:5000;padding:10px;overflow:auto}
+.perchModal>div{width:min(680px,94vw);background:#f4eef7;color:#302743;padding:12px;box-sizing:border-box;border-radius:16px;max-height:95vh;overflow:auto}
+.perchButtons,.pigeonWire{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:6px 0}
+.perchModal button{border:1px solid #ddd1e4;border-radius:10px;padding:6px 10px;min-height:38px;background:#fff;color:#382849;font-size:15px;min-width:0;flex:none}
+.perchButtons button[aria-pressed]{outline:2px solid #705496}
+.notePad{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.pigeonWire{justify-content:flex-start;gap:0}
+.pigeonWire button{width:33.333%;background:none;border:0;display:grid;justify-items:center;padding:10px 0}
+.pigeonWire canvas{width:84px;image-rendering:pixelated;animation:pigeonHop 3s infinite}
+.pigeonWire canvas.offline{filter:grayscale(1);animation:none}
+.pigeonWire strong{border-top:2px solid #514760;width:100%;padding-top:6px;overflow:hidden;text-overflow:ellipsis}
+@keyframes pigeonHop{0%,92%,100%{transform:translateY(0)}96%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.pigeonWire canvas{animation:none}}
+
+.pigeonWire{background:linear-gradient(#85c3e5,#c4d8d8,#ffe7c8);padding:30px 12px 48px;border-left:8px solid #61444c;border-right:8px solid #61444c}
+.pigeonWire button strong,.pigeonWire button small{color:#302e48}
+.pigeonWire button:nth-child(3n+2){transform:translateY(6px)}
+.pigeonWire canvas.away{animation:none}
+.perchModal input{max-width:95%;padding:8px}

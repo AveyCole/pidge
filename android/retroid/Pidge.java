@@ -49,7 +49,18 @@ public class Pidge extends Activity {
     byte[] bytes=read(c.getInputStream());Bitmap bmp=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
     if(bmp==null)throw new IOException();
     pics.put(id,bmp);runOnUiThread(()->img.setImageBitmap(bmp));
-   }catch(Exception e){runOnUiThread(()->img.setVisibility(View.GONE));}
+   }catch(Exception e){
+    try{
+     byte[] raw=read(connect("file/"+id).getInputStream());
+     BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+     BitmapFactory.decodeByteArray(raw,0,raw.length,opt);
+     opt.inJustDecodeBounds=false;opt.inSampleSize=1;
+     while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>1024)opt.inSampleSize*=2;
+     Bitmap fallback=BitmapFactory.decodeByteArray(raw,0,raw.length,opt);
+     if(fallback==null)throw new IOException();
+     pics.put(id,fallback);runOnUiThread(()->img.setImageBitmap(fallback));
+    }catch(Exception failed){runOnUiThread(()->{img.setVisibility(View.GONE);caption.setVisibility(View.VISIBLE);caption.setText("Photo unavailable · tap to save");});}
+   }
   });
  }
  public void onDestroy(){photoWorkers.shutdownNow();if(player!=null)player.release();super.onDestroy();}
@@ -90,6 +101,7 @@ public class Pidge extends Activity {
    }
    btn(panel,"Back",-1,()->{d.dismiss();settings(false);});
   }else{
+   if(!key.isEmpty())btn(panel,"The Roost",-1,()->{d.dismiss();roost();});
    btn(panel,"Theme   ›",-1,()->{d.dismiss();settings(true);});
    if(!key.isEmpty())btn(panel,"Notifications",-1,()->{d.dismiss();notifications();});
    btn(panel,"Recording credits",-1,()->{
@@ -162,7 +174,7 @@ public class Pidge extends Activity {
  else open(to);}
  tick.run();}
  public void onPause(){super.onPause();if(recording!=null)recording.dismiss();Alerts.visible=false;live=false;showTyping(false);h.removeCallbacks(tick);}
- Runnable tick=new Runnable(){public void run(){if(!busy){if(!key.isEmpty())api(obj("op","sync","typing",chat&&System.currentTimeMillis()-typed<3500));else if(!secret.isEmpty())api(obj("op","poll","secret",secret));}if(live)h.postDelayed(this,3000);}};
+ Runnable tick=new Runnable(){public void run(){if(!busy&&!preparingFile){if(!key.isEmpty())api(obj("op","sync","typing",chat&&System.currentTimeMillis()-typed<3500));else if(!secret.isEmpty())api(obj("op","poll","secret",secret));}if(live)h.postDelayed(this,3000);}};
  String avatarDraft;
  ImageView preview;
  void picture(ImageView img,String raw){
@@ -293,14 +305,127 @@ void wallChoices(String id,boolean mine){
    runOnUiThread(()->{if(id.equals(loadingPaper))loadingPaper="";if(chat&&state!=null&&id.equals(state.optString("paper"))&&pics.get(id)!=null)showPaper(id);});
   });
  }
+ class Sketch extends View {
+  Bitmap sheet=Bitmap.createBitmap(768,384,Bitmap.Config.ARGB_8888);
+  Canvas page=new Canvas(sheet);Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+  ArrayDeque<Bitmap> undo=new ArrayDeque<>();float x,y;boolean marked;
+  Sketch(){super(Pidge.this);page.drawColor(Color.WHITE);pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(5);pen.setColor(0xff242039);}
+  void remember(){if(undo.size()>=10)undo.removeFirst().recycle();undo.addLast(sheet.copy(Bitmap.Config.ARGB_8888,false));}
+  void back(){if(!undo.isEmpty()){Bitmap old=undo.removeLast();page.drawBitmap(old,0,0,null);old.recycle();invalidate();}}
+  protected void onDraw(Canvas c){c.drawBitmap(sheet,null,new Rect(0,0,getWidth(),getHeight()),null);}
+  public boolean onTouchEvent(MotionEvent e){
+   if(e.getPointerId(0)!=0&&e.getPointerCount()>1)return true;
+   if(e.getActionMasked()==MotionEvent.ACTION_DOWN){getParent().requestDisallowInterceptTouchEvent(true);remember();x=e.getX()*768/getWidth();y=e.getY()*384/getHeight();page.drawPoint(x,y,pen);marked=true;}
+   if(e.getActionMasked()==MotionEvent.ACTION_MOVE||e.getActionMasked()==MotionEvent.ACTION_UP){
+    for(int i=0;i<=e.getHistorySize();i++){
+     float u=(i==e.getHistorySize()?e.getX():e.getHistoricalX(i))*768/getWidth(),v=(i==e.getHistorySize()?e.getY():e.getHistoricalY(i))*384/getHeight();
+     page.drawLine(x,y,u,v,pen);x=u;y=v;
+    }
+   }
+   invalidate();return true;
+  }
+ }
+ void sketch(){
+  final String dest=room;Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  int w=Math.min(getWindow().getDecorView().getWidth()-dp(24),Math.max(dp(260),2*(getWindow().getDecorView().getHeight()-dp(190))));
+  LinearLayout p=box(false);skin(p,0xffeee8fc,0xffdcf1ff);p.setPadding(dp(8),dp(8),dp(8),dp(8));
+  TextView head=add(p,label("Draw  ·  "+title.getText()),-1);head.setTypeface(lobbyFace);head.setGravity(17);
+  final Sketch pad=new Sketch();p.addView(pad,w,w/2);
+  LinearLayout colors=box(true);p.addView(colors,-1,dp(46));
+  int[] palette={0xff242039,0xffbd3272,0xffc35c19,0xff247661,0xff356dcc,0xff7853bb,Color.WHITE};
+  String[] names={"Ink","Berry","Orange","Forest","Blue","Purple","Erase"};
+  for(int i=0;i<palette.length;i++){
+   final int n=i;TextView chip=label(i==0?"✓":i==6?"✕":"");chip.setGravity(17);chip.setContentDescription(names[i]);chip.setTextColor(i==6?Color.BLACK:Color.WHITE);
+   GradientDrawable bg=new GradientDrawable();bg.setColor(palette[i]);bg.setCornerRadius(dp(16));chip.setBackground(bg);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(34),1);lp.setMargins(dp(2),0,dp(2),0);colors.addView(chip,lp);
+   chip.setOnClickListener(v->{pad.pen.setColor(palette[n]);pad.pen.setStrokeWidth(n==6?26:5);for(int j=0;j<7;j++)((TextView)colors.getChildAt(j)).setText(j==n?"✓":j==6?"✕":"");});
+  }
+  LinearLayout row=box(true);p.addView(row,-1,-2);
+  btn(row,"Undo",0,pad::back);btn(row,"Clear",0,()->{pad.remember();pad.page.drawColor(Color.WHITE);pad.invalidate();});
+  btn(row,"Send",0,()->{
+   if(!pad.marked){noticeFile("Draw something first");return;}
+   Bitmap blank=Bitmap.createBitmap(768,384,Bitmap.Config.ARGB_8888);blank.eraseColor(Color.WHITE);boolean empty=blank.sameAs(pad.sheet);blank.recycle();
+   if(empty){noticeFile("Draw something first");return;}
+   ByteArrayOutputStream bytes=new ByteArrayOutputStream();pad.sheet.compress(Bitmap.CompressFormat.PNG,100,bytes);
+   d.dismiss();sendWhenReady(obj("op","send","filename","Drawing.png","file",Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)),dest);
+  });
+  d.setContentView(p);d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.show();
+ }
+ final String[] perchSprite={"............dddd......","...........dssssdd....","..........dsssgggsd...","..........dsssodod....","..........dsssoosswwbb","..........dssssssdbb..",".........dtttttttd....","........dggttppptd....",".......dllllgtttggd...","......dlgggllgggggd...",".....dglddggglggggd...","....dgldggddgglggd....","...dgldggdggggggsd....","..dssggddggggsssd.....","ddssssssssssdddsd.....","dddddddddssddd........",".........b...b........","........bbb.bbb......."};
+ class SkyWire extends LinearLayout {
+  SkyWire(){super(Pidge.this);setOrientation(VERTICAL);setWillNotDraw(false);setPadding(dp(17),dp(4),dp(17),dp(58));
+   setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff85c3e5,0xffc4d8d8,0xffffe7c8}));}
+  protected void onDraw(Canvas c){
+   super.onDraw(c);Paint a=new Paint();int w=getWidth(),h=getHeight();
+   a.setColor(0xfffffaef);
+   for(int j=0;j<3;j++){int x=w*(j==1?6:1)/10,y=dp(28+105*j);if(y>h-dp(50))break;c.drawRect(x,y,x+dp(76),y+dp(5),a);c.drawRect(x+dp(10),y-dp(6),x+dp(51),y,a);}
+   for(int x=0;x<w;x+=dp(36)){int y=h-dp(17+x%17);a.setColor(0xff74617b);c.drawRect(x,y,x+dp(36),h,a);a.setColor(0xff514960);for(int j=0;j<5;j++)c.drawRect(x+j*dp(3),y-j*dp(2),x+dp(36)-j*dp(3),y+dp(3),a);a.setColor(0xffffd58f);c.drawRect(x+dp(5),y+dp(6),x+dp(10),y+dp(11),a);}
+   for(int x:new int[]{dp(9),w-dp(15)}){
+    a.setColor(0xff62404c);c.drawRect(x,dp(35),x+dp(6),h,a);
+    for(int j=0;j<getChildCount();j++){int y=getChildAt(j).getTop()+dp(71);c.drawRect(x-dp(7),y,x+dp(13),y+dp(4),a);}
+   }
+   for(int j=0;j<getChildCount();j++){
+    int y=getChildAt(j).getTop()+dp(71);a.setColor(0xff343449);a.setStyle(Paint.Style.STROKE);a.setStrokeWidth(dp(2));
+    Path path=new Path();path.moveTo(0,y);path.quadTo(w/2,y+dp(22),w,y);c.drawPath(path,a);
+   }
+  }
+ }
+ class Perch extends View {
+  Paint paint=new Paint();String status;int tint;
+  Perch(String s,int i){super(Pidge.this);status=s;tint=i;}
+  protected void onDraw(Canvas c){
+   int unit=Math.max(1,Math.min(getWidth()/24,dp(3)));
+   boolean off="offline".equals(status),away="away".equals(status);
+   int col=((ViewGroup)getParent().getParent()).indexOfChild((View)getParent());
+   int top=dp(col==1?82:77)-18*unit;
+   if(!off&&!away&&(SystemClock.uptimeMillis()/450+col)%9==0)top-=unit;
+   int[] pal=off?new int[]{0xff514f61,0xff77768a,0xffa3a3b0,0xffd3d0cc,0xff77768a,0xff67637a,0xffeeeeec,0xff49455a,0xff986768}:new int[]{0xff302e48,0xff556282,0xff95a6bd,0xffc2cfda,tint,0xff845687,0xffffffff,0xfff39a3e,0xffd46b55};
+   for(int j=0;j<18;j++)for(int k=0;k<22;k++){
+    int index="dsgltpwob".indexOf(perchSprite[j].charAt(k));if(index<0||(off&&j>=16))continue;
+    if((off||away)&&index==7)index=j==3?0:1;
+    int dy=off?Math.min(17,j+3):away&&j<6?j+1:j;
+    paint.setColor(pal[index]);int x=(getWidth()-22*unit)/2+(col==2?21-k:k)*unit;
+    c.drawRect(x,top+dy*unit,x+unit,top+(dy+1)*unit,paint);
+   }
+   if(!off&&!away)postInvalidateDelayed(450);
+  }
+ }
+ void roost(){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  LinearLayout p=box(false);skin(p,0xffe5f4ff,0xfff3eafb);
+  TextView head=add(p,label("The Roost"),-1);head.setTypeface(lobbyFace);head.setTextSize(24);head.setGravity(17);
+  ScrollView scroll=new ScrollView(this);LinearLayout rows=new SkyWire();scroll.addView(rows);scroll.setFillViewport(true);p.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  Runnable update=new Runnable(){String prev=null;public void run(){
+   if(!d.isShowing())return;
+   JSONArray people=state==null?null:state.optJSONArray("people");StringBuilder rev=new StringBuilder();
+   if(people!=null)for(int i=0;i<people.length();i++){JSONObject u=people.optJSONObject(i);rev.append(u.optString("name")).append(u.optString("id")).append(u.optString("status")).append(u.optBoolean("buddy")).append(u.optString("away"));}
+   if(!rev.toString().equals(prev)){
+    prev=rev.toString();rows.removeAllViews();LinearLayout line=null;int count=0;
+    if(people!=null)for(int i=0;i<people.length();i++){
+     JSONObject u=people.optJSONObject(i);String id=u.optString("id");if("room".equals(u.optString("status"))||!u.optBoolean("buddy")||id.equals(state.optString("id")))continue;
+     if(count++%3==0){line=box(true);line.setWeightSum(3);rows.addView(line,-1,-2);}
+     LinearLayout seat=box(false);line.addView(seat,new LinearLayout.LayoutParams(0,-2,1));
+     String status=u.optString("status");seat.addView(new Perch(status,new int[]{0xff24766c,0xff8a4c94,0xff3a63aa}[Math.floorMod(id.hashCode(),3)]),-1,dp(85));
+     TextView name=add(seat,label(u.optString("name")),-1);name.setGravity(17);name.setSingleLine();name.setTextColor(0xff302e48);
+     TextView sub=add(seat,label(status),-1);sub.setTextSize(13);sub.setGravity(17);sub.setTextColor(0xff302e48);
+     seat.setOnClickListener(v->{if(chat&&entry!=null&&entry.length()>0){noticeFile("Finish your draft first");return;}if(busy){noticeFile("Refreshing, try again shortly");return;}d.dismiss();open(id);});
+    }
+    if(count==0)add(rows,label(people==null?"Connecting…":"Add a buddy to see them here."),-1);
+   }
+   h.postDelayed(this,1500);
+  }};
+  btn(p,"Back",-1,d::dismiss);d.setContentView(p);d.show();d.getWindow().setLayout(Math.min(dp(540),getWindow().getDecorView().getWidth()-dp(20)),(int)(getWindow().getDecorView().getHeight()*.8));update.run();
+ }
  void tools(){
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
   LinearLayout panel=box(false);skin(panel,0xffdeefff,0xfff5faff);
   TextView heading=add(panel,label("Messenger tools"),-1);heading.setGravity(17);heading.setTextSize(23);heading.setTypeface(lobbyFace);
+  btn(panel,"Draw a note",-1,()->{d.dismiss();sketch();});
+  btn(panel,"The Roost",-1,()->{d.dismiss();roost();});
   btn(panel,"Attach photo or file",-1,()->{d.dismiss();startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),1);});
   btn(panel,"Chat background",-1,()->{d.dismiss();wallChoices("",false);});
   btn(panel,"Record a voice clip",-1,()->{d.dismiss();recordClip();});
-  for(String pair:new String[]{"Command guide|/help","Send a wink|/wink heart","Nudge|/nudge","Search this chat|/find ","Older messages|/older","Back to live chat|/live","New private room|/room ","Invite a buddy|/invitebuddy ","Room members|/members","Message style|/style bold plum","Set away|/away ","Away auto reply|/reply ","Back online|/back","Now playing|/playing ","Go invisible|/invisible on","Buddy group|/group ","Collapse group|/fold ","Expand group|/unfold ","Buddy sounds|/sounds on","Watch this buddy|/watch on","Save last photo as emoticon|/stamp ","Send saved emoticon|/use "}){
+  for(String pair:new String[]{"Create household board|/board","View pinned notes|/pins","Pin a note|/pin ","Mark done|/done ","Reopen note|/reopen ","Unpin note|/unpin ","Command guide|/help","Send a wink|/wink heart","Nudge|/nudge","Search this chat|/find ","Older messages|/older","Back to live chat|/live","New private room|/room ","Invite a buddy|/invitebuddy ","Room members|/members","Message style|/style bold plum","Set away|/away ","Away auto reply|/reply ","Back online|/back","Now playing|/playing ","Go invisible|/invisible on","Buddy group|/group ","Collapse group|/fold ","Expand group|/unfold ","Buddy sounds|/sounds on","Watch this buddy|/watch on","Save last photo as emoticon|/stamp ","Send saved emoticon|/use "}){
    int split=pair.indexOf('|');
    btn(panel,pair.substring(0,split),-1,()->{
     if(entry.length()>0){Toast.makeText(this,"Finish your draft first",Toast.LENGTH_SHORT).show();return;}
@@ -532,7 +657,7 @@ void wallChoices(String id,boolean mine){
   LinearLayout foot=flush(add(root,box(true),-1));foot.setPadding(dp(10),dp(4),dp(10),dp(10));
   LinearLayout field=flush(add(foot,box(true),0));flat(field,side,plum?16:5);
   ((GradientDrawable)field.getBackground()).setStroke(dp(1),night?0xff414953:fern?0xffa0b69a:0xffe1d3df);
-  icon(field,"Attach",39,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),1));
+  icon(field,"Attach",39,this::tools);
   entry=flush(add(field,field("Write a message…"),0));entry.setBackground(null);entry.setPadding(0,0,0,0);entry.setTextSize(15);entry.setHintTextColor(faded());entry.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);watch(entry,false);
   icon(field,"Smileys",35,this::smileGrid);
   icon(field,"Nudge",36,()->api(obj("op","nudge")));
@@ -596,16 +721,16 @@ void wallChoices(String id,boolean mine){
  public void onBackPressed(){if(chat){chat=false;draw();}else super.onBackPressed();}
  void request(boolean existing){if(busy)return;byte[] b=new byte[32];new java.security.SecureRandom().nextBytes(b);StringBuilder t=new StringBuilder();for(byte x:b)t.append(String.format("%02x",x));api(obj("op","request","name",entry.getText().toString().trim(),"secret",t.toString(),"existing",existing));}
  void api(JSONObject q){
- if(busy){if(!q.optString("op").equals("sync"))info.setText("Still connecting. Try again in a moment.");return;}
+ if(busy){if(q.has("file")){String dest=room;h.postDelayed(()->sendWhenReady(q,dest),150);return;}if(!q.optString("op").equals("sync"))info.setText("Still connecting. Try again in a moment.");return;}
  busy=true;String target=room;try{if(!q.has("to"))q.put("to",target);}catch(Exception ignored){}
  new Thread(()->{try{
- HttpURLConnection c=connect("api");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(q.toString().getBytes("UTF-8"));}
+ HttpURLConnection c=connect("api");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] bodyBytes=q.toString().getBytes("UTF-8");c.setFixedLengthStreamingMode(bodyBytes.length);try(OutputStream o=c.getOutputStream()){o.write(bodyBytes);}
  int status=c.getResponseCode();if(status!=200)throw new IOException(status==409?"Name taken. Try linking instead.":status==410?"Request expired. Try again.":status==404?"Name not found.":status==429?"Please wait a moment.":"Check your input ("+status+")");
  JSONObject j=new JSONObject(new String(read(c.getInputStream()),"UTF-8"));
- runOnUiThread(()->{busy=false;if(isDestroyed())return;if(j.has("code")){secret=q.optString("secret");pref.edit().putString("pending",secret).apply();info.setText("Match "+j.optString("code")+" on the approving device.");}
+ runOnUiThread(()->{busy=false;if(isDestroyed())return;if(q.has("file"))noticeFile("Attachment sent");if(j.has("code")){secret=q.optString("secret");pref.edit().putString("pending",secret).apply();info.setText("Match "+j.optString("code")+" on the approving device.");}
  else if(j.optBoolean("approved")){key=secret;secret="";pref.edit().putString("key",key).remove("pending").apply();draw();api(obj("op","sync"));}
  else if(target.equals(room)){if(chat&&q.has("text")&&entry.getText().toString().equals(q.optString("text")))entry.setText("");state=j;render(j);if(q.optString("op").equals("profile"))Toast.makeText(this,"Profile saved",Toast.LENGTH_SHORT).show();if(q.optString("op").equals("buddy"))state=null;}});
- }catch(Exception e){runOnUiThread(()->{busy=false;showTyping(false);info.setText(e.getMessage());if(String.valueOf(e.getMessage()).startsWith("Request expired")){secret="";pref.edit().remove("pending").apply();}});}}).start();}
+ }catch(Exception e){runOnUiThread(()->{busy=false;if(isDestroyed())return;if(q.has("file"))noticeFile("Upload not confirmed. Check the chat before retrying. "+e.getMessage());showTyping(false);info.setText(e.getMessage());if(String.valueOf(e.getMessage()).startsWith("Request expired")){secret="";pref.edit().remove("pending").apply();}});}}).start();}
  HttpURLConnection connect(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(base+path).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(20000);if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);return c;}
  byte[] read(InputStream in)throws Exception{try(InputStream s=in){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] a=new byte[16384];for(int n;(n=s.read(a))!=-1;){if(b.size()+n>8388608)throw new IOException("8 MB maximum");b.write(a,0,n);}return b.toByteArray();}}
  void render(JSONObject j){
@@ -680,8 +805,54 @@ void wallChoices(String id,boolean mine){
  showTyping(false);
  if(wasTyping){add(list,pill,-2);if(plum)((LinearLayout.LayoutParams)pill.getLayoutParams()).leftMargin=dp(45);showTyping(true);}
  if(follow)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}}
- protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(result!=RESULT_OK||data==null)return;Uri uri=data.getData();if(r==3){selectPhoto(uri);return;}String target=room;
- new Thread(()->{try{if(r==1){String name="attachment";try(android.database.Cursor c=getContentResolver().query(uri,null,null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(c.getColumnIndexOrThrow("_display_name"));}
- JSONObject payload=obj("op","send","filename",name,"file",Base64.encodeToString(read(getContentResolver().openInputStream(uri)),Base64.NO_WRAP));runOnUiThread(()->{if(chat&&room.equals(target))api(payload);});}
- else{byte[] b=read(connect("file/"+download).getInputStream());try(OutputStream out=getContentResolver().openOutputStream(uri)){out.write(b);}}}catch(Exception e){runOnUiThread(()->info.setText(e.getMessage()));}}).start();}
+ boolean preparingFile;
+ void noticeFile(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
+ void sendWhenReady(JSONObject q,String dest){
+  if(isDestroyed()||isFinishing())return;
+  if(!chat||!dest.equals(room)){noticeFile("Chat changed. Attachment not sent.");return;}
+  if(busy){h.postDelayed(()->sendWhenReady(q,dest),150);return;}
+  api(q);
+ }
+ JSONObject attachment(Uri uri)throws Exception{
+  ContentResolver cr=getContentResolver();String name="attachment";
+  try(android.database.Cursor cursor=cr.query(uri,new String[]{"_display_name"},null,null,null)){
+   if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))name=cursor.getString(0);
+  }catch(RuntimeException ignored){}
+  if(name.trim().isEmpty())name="attachment";
+  String mime=cr.getType(uri);
+  byte[] bytes=null;
+  boolean convert="image/heic".equals(mime)||"image/heif".equals(mime)||"image/avif".equals(mime);
+  if(!convert)try{bytes=read(cr.openInputStream(uri));}catch(IOException e){
+   if(!"8 MB maximum".equals(e.getMessage())||mime==null||!mime.startsWith("image/")||mime.equals("image/gif"))throw e;
+  }
+  if(bytes==null){
+   Bitmap image;
+   if(Build.VERSION.SDK_INT>=28){
+    image=ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr,uri),(decoder,header,source)->{
+     decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+     int w=header.getSize().getWidth(),height=header.getSize().getHeight();
+     double ratio=Math.min(1,2048.0/Math.max(w,height));
+     decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(height*ratio)));
+    });
+   }else{
+    BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+    try(InputStream input=cr.openInputStream(uri)){BitmapFactory.decodeStream(input,null,opt);}
+    opt.inJustDecodeBounds=false;opt.inSampleSize=1;
+    while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>2048)opt.inSampleSize*=2;
+    try(InputStream input=cr.openInputStream(uri)){image=BitmapFactory.decodeStream(input,null,opt);}
+   }
+   if(image==null)throw new IOException("Cannot decode this photo");
+   ByteArrayOutputStream jpg=new ByteArrayOutputStream();
+   try{if(!image.compress(Bitmap.CompressFormat.JPEG,88,jpg))throw new IOException("Cannot convert this photo");}finally{image.recycle();}
+   bytes=jpg.toByteArray();name="Photo.jpg";
+  }
+  if(bytes.length==0||bytes.length>8388608)throw new IOException("Choose a nonempty file up to 8 MB");
+  return obj("op","send","filename",name,"file",Base64.encodeToString(bytes,Base64.NO_WRAP));
+ }
+ protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);if(result!=RESULT_OK||data==null)return;Uri uri=data.getData();if(uri==null){noticeFile("No file selected");return;}if(r==3){selectPhoto(uri);return;}String target=room;
+ if(r==1){preparingFile=true;noticeFile("Preparing attachment…");}
+ new Thread(()->{try{if(r==1){
+  JSONObject payload=attachment(uri);
+  runOnUiThread(()->{preparingFile=false;sendWhenReady(payload,target);});}
+ else{byte[] b=read(connect("file/"+download).getInputStream());try(OutputStream out=getContentResolver().openOutputStream(uri)){out.write(b);}}}catch(Exception e){runOnUiThread(()->{if(r==1)preparingFile=false;noticeFile("File error: "+e.getMessage());});}}).start();}
 }

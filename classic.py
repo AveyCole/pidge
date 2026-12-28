@@ -5,6 +5,7 @@ def init(conn):
  global db
  db=conn
  db.executescript("""
+ create table if not exists boardnotes(room text,n integer,uid text,body text,done integer,primary key(room,n));
  create table if not exists options(uid text,k text,v text,primary key(uid,k));
  create table if not exists circles(id text primary key,title text,creator text);
  create table if not exists members(id text,uid text,primary key(id,uid));
@@ -38,6 +39,7 @@ def respond(r,u,now):
   emit(r,target,'Away: '+(away if msg=='on' else msg),'auto')
 views={};notices={};presence={}
 HELP=['/away text • /reply text • /back • /playing song • /invisible on or off',
+ '/board creates #Household • In private rooms: /pin text, /pins, /done number, /reopen number, /unpin number',
  '/room title • inside it /invitebuddy name • /members • /leave',
  'In a DM: /group name or /watch on. Use /fold group, /unfold group, /sounds on',
  '/style bold italic underline serif plum • /wall mint • /wink heart • /nudge',
@@ -46,6 +48,40 @@ def command(u,r,source,body,now):
  key=(source,r)
  if body[:1] not in ('/','!') or body.startswith('//'):return None
  cmd,_,arg=body[1:].partition(' ');cmd=cmd.lower();arg=arg.strip()
+ if cmd=='board':
+  board=one('select id from circles where creator=? and id=?',u,get(u,'household'))
+  if not board:
+   if one('select count(*) from circles where creator=?',u)[0]>=24:return 'Room limit reached.'
+   gid='g'+secrets.token_hex(5)[:9]
+   db.execute('insert into circles values(?,?,?)',(gid,'Household',u))
+   db.execute('insert into members values(?,?)',(gid,u))
+   put(u,'household',gid)
+  return 'Open #Household in Buddies. Invite with /invitebuddy name. Only members see notes. Use /pin text and /pins.'
+ if cmd in ('pin','pins','done','reopen','unpin'):
+  if not private(u,r):return 'Open a private room first. Use /board to create a household board.'
+  if cmd=='pins':
+   rows=db.execute('select n,body,done from boardnotes where room=? order by done,n',(r,)).fetchall()
+   return [('[x]' if done else '[ ]')+str(n)+' '+body for n,body,done in rows] or 'Empty board. Use /pin followed by a note.'
+  if cmd=='pin':
+   if not arg or len(arg)>140:return 'Enter a note of 1 to 140 characters.'
+   if one('select count(*) from boardnotes where room=?',r)[0]>=24:return 'Board full. Remove a note with /unpin number.'
+   n=one('select coalesce(max(n),0)+1 from boardnotes where room=?',r)[0]
+   n=max(n,int(get(r,'nextPin','1')));put(r,'nextPin',str(n+1))
+   db.execute('insert into boardnotes values(?,?,?,?,0)',(r,n,u,arg))
+   line='Pinned #'+str(n)+'  '+arg
+  else:
+   if not re.fullmatch('[0-9]{1,8}',arg):return 'Enter a note number from /pins.'
+   n=int(arg)
+   row=one('select uid,body from boardnotes where room=? and n=?',r,n)
+   if not row:return 'No such note on this board.'
+   if cmd=='unpin':
+    if u!=row[0] and one('select creator from circles where id=?',r)[0]!=u:return 'Only the author or room owner can remove a note.'
+    db.execute('delete from boardnotes where room=? and n=?',(r,n))
+   else:db.execute('update boardnotes set done=? where room=? and n=?',(int(cmd=='done'),r,n))
+   line={'done':'Done','reopen':'Reopened','unpin':'Unpinned'}[cmd]+' #'+str(n)+'  '+row[1]
+  emit(r,u,line,source=source)
+  views.pop((source,r),None)
+  return []
  if cmd=='nudge':return None
  if cmd not in 'help away reply back playing invisible group watch sounds fold unfold room invitebuddy members leave style wall find date older live wink stamp use'.split():
   if body.startswith('!'):return None
