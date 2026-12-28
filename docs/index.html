@@ -56,6 +56,21 @@ dialog::backdrop{background:#26103269}
 input,textarea,select{display:block;background:white;border:1px solid #bea9c0;border-radius:10px;padding:10px;width:100%;margin:6px 0 13px}
 textarea{height:166px;resize:vertical;font-size:15px}
 .close{float:right;font-size:25px;line-height:1}
+#letter{width:435px;max-height:92vh;overflow:auto}
+#letter p{margin:12px 0 16px}
+#letter label{font-weight:bold}
+#letter .consent{display:flex;align-items:center;gap:9px;font-weight:normal;margin:16px 0}
+#consent{width:18px;height:18px;margin:0;accent-color:var(--plum);flex:none}
+#letter small{display:block;overflow-wrap:anywhere}
+#letter .sender{display:flex;align-items:center;gap:10px}
+.sender img{border-radius:10px}
+#sendGuide{width:100%;margin-bottom:12px}
+#letter button:disabled{cursor:default;opacity:.62}
+#letter details{margin-top:18px;padding-bottom:0}
+#letter details[open] summary{margin-bottom:12px}
+#feedback{margin-top:8px}
+#result:not(:empty){padding:10px 12px;background:#ffe2df;border-radius:12px;margin-bottom:12px}
+#result.ok:not(:empty){background:#d7f0df}
 #mobile{display:none}
 @media(max-width:1020px){main{margin:16px}}
 @media(max-width:720px){body{font-size:16px}main{margin:0;border-radius:0;min-height:100vh}header,footer{padding:13px 16px}.brand{font-size:26px}.brand img{width:35px;height:35px}nav{display:none}.layout{display:block}#mobile{display:block;margin-top:15px;margin-bottom:0}.intro,#detail{padding:19px}h1{font-size:28px}.actions a{flex-grow:1}.face{width:50px;height:50px}h2{font-size:23px}.steps li{gap:10px}footer{font-size:14px}}
@@ -68,12 +83,26 @@ textarea{height:166px;resize:vertical;font-size:15px}
 <div id="detail" aria-live="polite"><a href="https://github.com/AveyCole/pidge/releases/latest">All downloads on GitHub</a></div></article></div>
 <footer><a href="#server">Host your own server</a><div class="foot"><a href="https://github.com/AveyCole/pidge/releases/latest">All downloads</a> · <a href="https://github.com/AveyCole/pidge">Source</a></div></footer>
 </main>
-<dialog id="letter"><button class="close" aria-label="Close" onclick="this.parentElement.close()">×</button>
-<h2>Invite a friend</h2>
-<p>Share your server address and the setup guide. Your friend picks a name and the server owner approves their request.</p>
-<label>Server hostname<input id="hostname" placeholder="chat.example.org" autocomplete="off" maxlength="120" autocapitalize="none" spellcheck="false"></label>
-<label>Invitation preview<textarea id="preview" readonly></textarea></label>
-<div class="actions"><a id="email" class="pill">Open email app</a><button class="plain" id="copy">Copy invite</button></div>
-<small id="feedback" role="status">Only the hostname belongs here. Keep access codes private. Nothing is sent until you send the email.</small>
+<dialog id="letter" aria-labelledby="letter-title">
+<button class="close" aria-label="Close" onclick="this.parentElement.close()">×</button>
+<h2 id="letter-title">Invite a friend</h2>
+<p>Send the download page and setup steps. Your friend will still need the server address from you and approval from its owner.</p>
+<form id="guide">
+<label for="recipient">Friend’s email</label>
+<input type="email" inputmode="email" id="recipient" required maxlength="254" placeholder="friend@example.org" autocomplete="off" autocapitalize="none" spellcheck="false">
+<div class="sender"><img alt="" src="pigeon.png" width="34" height="34"><div>From Pidge<small>columba@pidge.run.place</small></div></div>
+<label class="consent"><input id="consent" type="checkbox" required>My friend asked for the guide.</label>
+<button id="sendGuide" class="pill" type="submit">Email setup guide <span aria-hidden="true">→</span></button>
+<div id="result" role="status" aria-live="polite"></div>
+<small>One guide per address every 24 hours. Cloudflare, Pidge and Brevo process the address for delivery.</small>
+</form>
+<details><summary>Share your server address separately</summary>
+<label for="hostname">Server hostname</label>
+<input id="hostname" placeholder="chat.example.org" autocomplete="off" maxlength="120" autocapitalize="none" spellcheck="false">
+<label for="preview">Message to copy</label>
+<textarea id="preview" readonly></textarea>
+<button class="plain" id="copy" disabled>Copy instructions</button>
+<small id="feedback" role="status"></small>
+</details>
 </dialog>
-<script src="devices.js"></script></body></html>
+<script src="devices.js?v=guide1"></script></body></html>
