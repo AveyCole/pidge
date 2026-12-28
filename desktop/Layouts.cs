@@ -200,9 +200,10 @@ partial class Pidge {
   ((Input)entry).Hint="Write a message…";((Input)entry).HintColor=dim;
   entry.TextChanged+=(s,e)=>{fitEntry();entry.Invalidate();};
   entry.KeyUp+=(s,e)=>fitEntry();composer.Resize+=(s,e)=>fitEntry();
+  var pencil=tool("Draw",drawNote,(w,h)=>Box(378,h-143,65,31));pencil.AccessibleName="Draw a note (Ctrl+D)";
   var smile=tool("Smileys",ShowSmileys,(w,h)=>Box(123,h-143,79,31));
   if(!fern){
-   foreach(var btn in new[]{attachBtn,nudgeBtn,smile}){composer.Controls.Add(btn);btn.BackColor=field;}
+   foreach(var btn in new[]{attachBtn,nudgeBtn,smile,pencil}){composer.Controls.Add(btn);btn.BackColor=field;}
   }else{
    slot(attachBtn,(w,h)=>Box(204,h-143,88,31));slot(nudgeBtn,(w,h)=>Box(294,h-143,82,31));
    composer.Controls.Add(sendBtn);sendBtn.BringToFront();
@@ -217,10 +218,10 @@ partial class Pidge {
  void fitEntry(){
   if(entry.IsDisposed||composer.IsDisposed||!custom)return;
   int w=composer.Width,h=composer.Height;
-  entry.Bounds=fern?Box(11,10,w-123,h-20):Box(47,15,w-126,24);
-  if(!fern&&entry.GetLineFromCharIndex(entry.TextLength)>0)entry.Bounds=Box(47,6,w-126,42);
+  entry.Bounds=fern?Box(11,10,w-123,h-20):Box(80,15,w-159,24);
+  if(!fern&&entry.GetLineFromCharIndex(entry.TextLength)>0)entry.Bounds=Box(80,6,w-159,42);
   if(fern)sendBtn.Bounds=Box(w-96,13,82,52);
-  if(!fern)foreach(Button b in composer.Controls.OfType<Button>())b.Bounds=Box(b==attachBtn?6:b==nudgeBtn?w-42:w-74,7,33,39);
+  if(!fern)foreach(Button b in composer.Controls.OfType<Button>())b.Bounds=Box(b==attachBtn?6:b.Text=="Draw"?40:b==nudgeBtn?w-42:w-74,7,33,39);
  }
  void fernWindow(){
   var f=buddyWindow;f.FormBorderStyle=FormBorderStyle.None;f.ClientSize=new Size(246,627);f.BackColor=Hex(0xe5eddb);
@@ -271,6 +272,7 @@ partial class Pidge {
    if(c==lobbyBtn&&!fern){g.DrawLines(p,new[]{new Point(13,y-7),new Point(26,y-7),new Point(26,y+4),new Point(18,y+4),new Point(13,y+8),new Point(13,y-7)});g.DrawLine(p,17,y-3,22,y-3);g.DrawLine(p,17,y,20,y);txt(g,"Lobby",Font,fg,Box(41,0,130,h));return;}
    if(!fern&&s=="Smileys"){g.DrawEllipse(p,x-8,y-8,16,16);g.DrawArc(p,x-4,y-3,8,7,15,150);g.DrawLine(p,x-3,y-3,x-3,y-2);g.DrawLine(p,x+3,y-3,x+3,y-2);return;}
    if(!fern&&s=="Nudge"){g.TranslateTransform(x,y);g.DrawPolygon(p,new[]{new Point(2,-8),new Point(-6,1),new Point(-1,1),new Point(-2,8),new Point(6,-2),new Point(1,-2)});return;}
+   if(!fern&&s=="Draw"){g.DrawPolygon(p,new Point[]{new Point(x-8,y+8),new Point(x-6,y+2),new Point(x+5,y-9),new Point(x+9,y-5),new Point(x-2,y+6)});g.DrawLine(p,x+2,y-6,x+6,y-2);return;}
    if(!fern&&s=="Attach"){g.TranslateTransform(x,y);g.RotateTransform(43);g.DrawArc(p,-5,-10,10,10,180,180);g.DrawLine(p,-5,-5,-5,6);g.DrawLine(p,5,-5,5,5);g.DrawArc(p,-5,2,8,8,0,180);g.DrawLine(p,3,6,3,-4);g.DrawArc(p,-2,-6,5,5,180,180);g.DrawLine(p,-2,-4,-2,5);return;}
    if(c==sendBtn&&!fern){txt(g,"Send",Font,fg,Box(16,0,51,h));g.DrawLine(p,w-33,y,w-21,y);g.DrawLine(p,w-21,y,w-26,y-5);g.DrawLine(p,w-21,y,w-26,y+5);return;}
   }

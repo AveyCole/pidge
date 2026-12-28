@@ -1,16 +1,14 @@
 # Pidge
 
-## Drawing, The Roost and household notes
+## Drawing and household notes
 
-Update the server first. Restart the Pidge service once so it can add the notes table. Keep your existing database.
-
-- **Windows** — Click Attach for Draw a note and The Roost. The Pidge logo also opens the tools menu.
-- **Android and G2** — Tap the paperclip or + for drawing, attachments, The Roost and board commands.
-- **Wii and 3DS** — Open Messenger tools in chat. Draw with the Wii pointer while holding A or with the 3DS stylus. Tap Erase, Undo, Clear or Send. The Roost shows presence from the most recent chat refresh. Return to chat to refresh.
+- **Windows** — Click Draw or the pencil beside the message box, or press Ctrl+D. Drag with the mouse, finger or pen. Right-drag to erase. Ctrl+Z undoes a stroke and Ctrl+Y redoes it.
+- **Android and G2** — Tap the pencil beside the message field. Draw with your finger, stylus or mouse. Tap Fine to cycle pen sizes. Tap the white swatch to erase.
+- **Web and Home** — Open the pencil in the header. Drag to write or sketch. The Board button opens household notes.
+- **Wii and 3DS** — Select Draw a note in Messenger tools. Hold A with the Wii pointer or use the 3DS stylus.
 - **KOReader** — Open Menu from Pidge Paper. The sketchpad uses monochrome ink. E-ink refresh speed varies.
-- **Web and Home** — Use the pencil button to draw, open The Roost or manage the board.
 
-Drawings are sent as ordinary PNG photos. Clients without inline photos get their usual attachment treatment. The Roost uses your buddy list and presence data. Windows and Android let you open a chat from a pigeon.
+Windows, Android, Web and Home share a 768 × 384 ruled page with six inks, three widths and ten steps of undo and redo. Send posts a PNG photo to the current conversation. Other clients display it like any other photo. Each person draws and sends their own notes.
 
 ### Private household board
 

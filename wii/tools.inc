@@ -1,7 +1,7 @@
 /* Selection only sends a command after the user picks an action. */
 typedef struct { const char *name,*action; } Tool;
 static const Tool sections[]={
- {"Draw a note","draw"},{"The Roost","roost"},
+ {"Draw a note","draw"},
  {"Backgrounds","wall"},{"Winks and nudges","react"},{"Status and replies","status"},
  {"Buddy groups and sounds","buddy"},{"Private rooms","room"},{"Text style","style"},
  {"Search and history","search"},{"Photo shortcuts","stamp"},{"Household board","board"},{0}};
@@ -52,8 +52,7 @@ static int runTools(void){
   int s=chooseTool("Messenger tools",sections,-1);
   if(s<0)return s;
   if(s==0)return inkPad();
-  if(s==1)return wireView();
-  s-=2;
+  s--;
   const Tool *pages[]={NULL,reactTools,statusTools,buddyTools,roomTools,styleTools,searchTools,stampTools,boardTools};
   Tool wall[12]={{"Choose chat photo","@photo"},{"Mint","wall mint"},{"Peach","wall peach"},{"Sky","wall sky"},{"Lilac","wall lilac"},{"Default background","wall off"}};
   int count=6;
@@ -65,7 +64,7 @@ static int runTools(void){
   const Tool *items=s?pages[s]:wall;
   int i;
   while(1){
-   i=chooseTool(sections[s+2].name,items,s==5?flags:-1);
+   i=chooseTool(sections[s+1].name,items,s==5?flags:-1);
    if(s!=5||i<0||i>=8)break;
    if(i>=3&&i<=4)flags&=~(24&~(1<<i));
    if(i>=5)flags&=~(224&~(1<<i));

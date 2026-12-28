@@ -337,7 +337,6 @@ function Ink:extras()
     local function command(cmd) self:act{op="send",text="/"..cmd} end
     menu("Pidge",{
         {"Draw a note",function() self.sketch={};self:redraw() end},
-        {"The Roost",function() self.wire=0;self:redraw() end},
         {"Household board",function()
             local list={{"Create board",function() command("board") end},{"View notes",function() command("pins") end}}
             for _,v in ipairs({{"Pin note","pin"},{"Done","done"},{"Reopen","reopen"},{"Unpin","unpin"},{"Invite buddy with history","invitebuddy"}}) do
@@ -415,7 +414,7 @@ function Ink:latest()
     self.anchor=nil;self.seen[self.room]=(self.state.latest or {})[self.room] or 0;self:redraw()
 end
 function Ink:onInkSwipe(_,g)
-    if self.picking or self.sketch or self.wire then self.stroke=nil;return true end
+    if self.picking or self.sketch then self.stroke=nil;return true end
     if g.direction=="south" or g.direction=="east" then self:older() else self:latest() end
     return true
 end
@@ -475,42 +474,6 @@ function Ink:paintTo(bb,x,y)
             if #self.sketch==0 or self.busy or self.queued then info("Draw a note and wait for refresh to finish.");return end
             local file=exportInk(self.sketch);done();self:act{op="send",filename="Drawing.png",file=file}
         end,true)
-        return
-    end
-    if self.wire then
-        local art={"............dddd......","...........dssssdd....","..........dsssgggsd...","..........dsssodod....","..........dsssoosswwbb","..........dssssssdbb..",".........dtttttttd....","........dggttppptd....",".......dllllgtttggd...","......dlgggllgggggd...",".....dglddggglggggd...","....dgldggddgglggd....","...dgldggdggggggsd....","..dssggddggggsssd.....","ddssssssssssdddsd.....","dddddddddssddd........",".........b...b........","........bbb.bbb......."}
-        local birds={}
-        for _,u in ipairs(self.state.people or {}) do if u.buddy and u.id~=self.state.id and u.status~="room" then birds[#birds+1]=u end end
-        local cols=3
-        local size=math.floor((w-4*pad)/cols)
-        local rows=math.max(1,math.floor((h-2*bar-4*pad)/(px(112))))
-        local per=rows*cols
-        label("The Roost",pad,pad,w-2*pad,bar,22,true)
-        for _,i in ipairs({1,w-2*pad}) do bb:paintRect(x+i+pad,y+bar+pad,line*3,h-2*bar-4*pad,black) end
-        for r=0,rows-1 do
-            local base=bar+2*pad+r*px(112)+px(55)
-            for a=pad,w-pad do bb:paintRect(x+a,y+base+math.floor(px(28)*a/w*(1-a/w)),1,line,black) end
-        end
-        if #birds==0 then label("Add buddies to see them here.",pad,bar+pad,w-2*pad,bar,15) end
-        for i=0,per-1 do
-            local u=birds[self.wire*per+i+1]
-            if not u then break end
-            local l=2*pad+i%cols*size
-            local t=bar+2*pad+math.floor(i/cols)*px(112)
-            local z=math.max(1,math.floor(math.min(size/24,px(3))))
-            local perch=t+px(i%3==1 and 62 or 59)
-            for j,s in ipairs(art) do for k=1,#s do
-                local v=s:sub(k,k)
-                if v~="." then
-                    local col=v=="d" and black or v=="w" and white or BB.Color8(u.status=="offline" and 190 or v=="g" and 160 or 92)
-                    bb:paintRect(x+l+math.floor(size/2)+(k-12)*z,y+perch+(j-19)*z,z,z,col)
-                end
-            end end
-            label(u.name,l,perch+line,size,px(21),15,true);label(u.status,l,perch+px(22),size,px(19),13)
-            touch(l,t,size,px(108),function() self.wire=nil;self:go(u.id) end)
-        end
-        control("Back",pad,h-bar-pad,math.floor(w/2)-2*pad,function() self.wire=nil;self:redraw() end)
-        if #birds>per then control("More",math.floor(w/2),h-bar-pad,math.floor(w/2)-2*pad,function() self.wire=(self.wire+1)%math.ceil(#birds/per);self:redraw() end) end
         return
     end
     if self.picking then

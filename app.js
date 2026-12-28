@@ -249,15 +249,14 @@ function classicChat(el,r){
  const dock=document.getElementById(home?'sound':'audio');
  const put=(p,t,label)=>{const e=document.createElement(t);e.textContent=label||'';p.append(e);return e};
  const button=(p,label,go)=>{let b=put(p,'button',label);b.type='button';b.onclick=go;return b};
- const tools=button(dock.parentNode,'✎',()=>openPanel(false));tools.title='Draw a note or visit The Roost';tools.setAttribute('aria-label',tools.title);
- function openPanel(roost){
+ const tools=button(dock.parentNode,'✎',()=>openPanel());tools.title='Draw a note';tools.setAttribute('aria-label',tools.title);
+ function openPanel(){
   if(!state)return;
   const target=room,modal=put(document.body,'div');modal.className='perchModal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
   const pane=put(modal,'div'),row=put(pane,'div');row.className='perchButtons';
-  const close=()=>{clearInterval(timer);modal.remove();document.removeEventListener('keydown',esc);tools.focus()};
-  const esc=e=>{if(e.key==='Escape')close()};let timer;document.addEventListener('keydown',esc);
-  button(row,roost?'Draw a note':'The Roost',()=>{close();openPanel(!roost)});
-  put(row,'b',roost?'The Roost':'Draw a note');button(row,'Close',close).focus();
+  const close=()=>{modal.remove();document.removeEventListener('keydown',esc);tools.focus()};
+  const esc=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',esc);
+  put(row,'b','Draw a note');button(row,'Close',close).focus();
   button(row,'Board',()=>{
    pane.replaceChildren();const back=button(pane,'Close',close);
    put(pane,'h3','Household board');
@@ -279,48 +278,51 @@ function classicChat(el,r){
     }catch(e){alert(e.message)}
    });
   });
-  if(roost){
-   const nest=put(pane,'div');nest.className='pigeonWire';let rev='';
-   const paint=()=>{const friends=state.people.filter(u=>u.status!=='room'&&u.buddy&&u.id!==state.id);
-    let next=JSON.stringify(friends.map(u=>[u.name,u.status,u.id]));if(next===rev)return;rev=next;nest.replaceChildren();
-    if(!friends.length)put(nest,'p','Add a buddy to see them here.');
-    for(const u of friends){
-     const b=button(nest,'',()=>{
-      if(document.getElementById(home?'body':'draft').value||(!home&&pending)){alert('Finish your draft first.');return}
-      close();if(home)openRoom(u.id);else switchTo(u.id)
-     });
-     let c=put(b,'canvas');c.width=24;c.height=20;c.className=u.status;
-     const g=c.getContext('2d');
-     ["............dddd......","...........dssssdd....","..........dsssgggsd...","..........dsssodod....","..........dsssoosswwbb","..........dssssssdbb..",".........dtttttttd....","........dggttppptd....",".......dllllgtttggd...","......dlgggllgggggd...",".....dglddggglggggd...","....dgldggddgglggd....","...dgldggdggggggsd....","..dssggddggggsssd.....","ddssssssssssdddsd.....","dddddddddssddd........",".........b...b........","........bbb.bbb......."].forEach((r,j)=>[...r].forEach((v,k)=>{
-      if(v==='.')return;g.fillStyle=['#302e48','#556282','#95a6bd','#c2cfda','#237c78','#845687','#fff','#f39a3e','#d46b55']['dsgltpwob'.indexOf(v)];g.fillRect(k+1,j+1,1,1)
-     }));
-     put(b,'strong',u.name);put(b,'small',u.status);
-    }
-   };paint();timer=setInterval(paint,2000);return;
-  }
   const pad=put(pane,'canvas');pad.className='notePad';pad.width=768;pad.height=384;
-  const g=pad.getContext('2d'),stack=[];let held=null,color='#242039',filled=false;
-  function clear(){g.fillStyle='white';g.fillRect(0,0,768,384);filled=false}
-  function save(){if(stack.length===10)stack.shift();stack.push([g.getImageData(0,0,768,384),filled])}
-  clear();
+  const paper=document.createElement('canvas');paper.width=768;paper.height=384;
+  const strokes=paper.cloneNode(),g=strokes.getContext('2d'),view=pad.getContext('2d'),ruled=paper.getContext('2d');
+  ruled.fillStyle='#fffef9';ruled.fillRect(0,0,768,384);ruled.fillStyle='#d9e9f6';
+  for(let i=32;i<384;i+=32)ruled.fillRect(0,i-1,768,2);
+  ruled.fillStyle='#ffcaca';ruled.fillRect(47,0,2,384);
+  const stack=[],redo=[];let held=null,color='#242039',width=5,erase=false;
+  function refresh(){view.drawImage(paper,0,0);view.drawImage(strokes,0,0)}
+  function stash(s){if(s.length===10)s.shift();const image=strokes.cloneNode();image.getContext('2d').drawImage(strokes,0,0);s.push(image)}
+  function save(){stash(stack);redo.length=0}
+  function step(from,to){if(from.length&&held===null){stash(to);g.save();g.globalCompositeOperation='copy';g.drawImage(from.pop(),0,0);g.restore();refresh()}}
+  refresh();
   function stroke(e,start){
    let r=pad.getBoundingClientRect(),x=(e.clientX-r.left)*768/r.width,y=(e.clientY-r.top)*384/r.height;
+   g.globalCompositeOperation=erase?'destination-out':'source-over';
+   g.lineWidth=erase?Math.max(26,width*3):width;g.lineCap=g.lineJoin='round';g.strokeStyle=color;
    if(start){g.beginPath();g.moveTo(x-.01,y)}
-   g.lineWidth=color==='white'?26:5;g.lineCap=g.lineJoin='round';g.strokeStyle=color;g.lineTo(x,y);g.stroke();g.beginPath();g.moveTo(x,y);if(color!=='white')filled=true;
+   g.lineTo(x,y);g.stroke();g.beginPath();g.moveTo(x,y);
   }
-  pad.onpointerdown=e=>{if(held!==null)return;held=e.pointerId;pad.setPointerCapture(held);save();stroke(e,true)};
-  pad.onpointermove=e=>{if(held===e.pointerId)stroke(e,false)};
-  pad.onlostpointercapture=e=>{if(held===e.pointerId)held=null};
+  pad.oncontextmenu=e=>e.preventDefault();
+  pad.onpointerdown=e=>{
+   if(held!==null||!e.isPrimary)return;
+   held=e.pointerId;erase=color==='white'||e.button===2||e.button===5;
+   pad.setPointerCapture(held);save();stroke(e,true);refresh()
+  };
+  pad.onpointermove=e=>{if(held!==e.pointerId)return;
+   const history=e.getCoalescedEvents?e.getCoalescedEvents():[];
+   for(const pt of history)stroke(pt,false);
+   stroke(e,false);refresh();
+  };
+  pad.onpointerup=e=>{if(held===e.pointerId){stroke(e,false);refresh();held=null}};
+  pad.onpointercancel=pad.onlostpointercapture=e=>{if(held===e.pointerId)held=null};
   const bar=put(pane,'div');bar.className='perchButtons';
   ['#242039','#bd3272','#c35c19','#247661','#356dcc','#7853bb','white'].forEach((v,i)=>{
    let b=button(bar,i===6?'Erase':'●',()=>{color=v;for(const child of bar.children)child.removeAttribute('aria-pressed');b.setAttribute('aria-pressed','true')});
    b.setAttribute('aria-label',['Ink','Berry','Orange','Forest','Blue','Purple','Erase'][i]);if(i!==6)b.style.color=v;if(!i)b.setAttribute('aria-pressed','true');
   });
   const foot=put(pane,'div');foot.className='perchButtons';
-  button(foot,'Undo',()=>{if(stack.length){let [pixels,flag]=stack.pop();g.putImageData(pixels,0,0);filled=flag}});
-  button(foot,'Clear',()=>{save();clear()});
+  const size=button(foot,'Fine',()=>{width=width===5?12:width===12?2:5;size.textContent=width===12?'Bold':width===2?'Thin':'Fine'});
+  button(foot,'Undo',()=>step(stack,redo));button(foot,'Redo',()=>step(redo,stack));
+  button(foot,'Clear',()=>{if(held===null){save();g.clearRect(0,0,768,384);refresh()}});
   const report=put(foot,'small');
   const post=button(foot,'Send',async()=>{
+   if(held!==null)return;
+   const filled=new Uint32Array(g.getImageData(0,0,768,384).data.buffer).some(v=>v!==0);
    if(!filled||room!==target){report.textContent=filled?'Chat changed':'Draw something first';return}
    post.disabled=true;
    const file=pad.toDataURL().split(',')[1];
