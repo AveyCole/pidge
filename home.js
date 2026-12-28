@@ -204,28 +204,55 @@ function classicChat(el,r){
   const esc=e=>{if(e.key==='Escape'){if(pane.hidden)backToPaper();else close()}};
   const textButton=button(row,'Text',()=>close());
   function show(){field.blur();resize(true);document.addEventListener('keydown',esc);textButton.focus({preventScroll:true})}
-  cached={target,show};
+  cached={target,show,close};
   function backToPaper(){if(modal.lastChild!==pane)modal.lastChild.remove();pane.hidden=false}
   button(row,'Board',()=>{
    pane.hidden=true;const board=put(modal,'div');button(board,'Back',backToPaper);
    put(board,'h3','Household board');
    const inside=state.people.some(p=>p.id===room&&p.status==='room');
    put(board,'p',inside?'Notes stay in this private room. New members can read earlier posts.':'Create your private board, then open #Household in Buddies to add notes or invite someone.');
-   const input=put(board,'input');input.maxLength=140;input.placeholder='Note, number or buddy';input.hidden=!inside;
    const actions=put(board,'div');actions.className='perchButtons';
-   const options=inside?{'View notes':'pins','Pin':'pin','Done':'done','Reopen':'reopen','Unpin':'unpin','Invite buddy':'invitebuddy'}:{'Create board':'board'};
-   for(const [name,op] of Object.entries(options))button(actions,name,async()=>{
-    const arg=input.value.trim();
-    if(room!==target||!key)return close();
-    if(!['board','pins'].includes(op)&&!arg){input.focus();return}
-    if(op==='invitebuddy'&&!confirm('Invite '+arg+' with access to previous messages?'))return;
-    let text='/'+op+(['board','pins'].includes(op)?'':' '+arg);
+   const feedback=put(board,'p');feedback.setAttribute('role','status');
+   const list=put(board,'div');
+   function showNotes(){
+    list.replaceChildren();
+    for(const m of state.messages.filter(m=>m.kind==='notice')){
+     const match=m.body.match(/^\[([ x])\](\d+) (.+)$/);
+     if(!match)continue;
+     const [,mark,id,label]=match;
+     const line=put(list,'div');line.className='perchButtons';put(line,'span',label);
+     button(line,mark==='x'?'Reopen':'Mark done',()=>run(mark==='x'?'reopen':'done',id));
+     button(line,'Remove',()=>{if(confirm('Remove this pinned note?'))run('unpin',id)});
+    }
+    if(!list.childElementCount)feedback.textContent='No pinned notes yet.';
+   }
+   async function run(op,arg=''){
+    if(room!==target||!key||board.hasAttribute('aria-busy'))return;
+    const text='/'+op+(arg?' '+arg:'');
+    board.setAttribute('aria-busy','true');feedback.textContent='';
     try{
-     if(home){if(sending)return;generation++;sending=true;try{let r=await api({op:'send',to:target,text});if(room===target)render(r)}finally{sending=false}}
+     if(home){if(sending)throw Error('Please wait for the last message.');generation++;sending=true;try{let r=await api({op:'send',to:target,text});if(room===target)render(r)}finally{sending=false}}
      else await sync('send',{text});
-     if(modal.isConnected)backToPaper();
-    }catch(e){alert(e.message)}
-   });
+     if(room!==target||!board.isConnected)return;
+     if(op==='pins')showNotes();
+     else if(op==='board')feedback.textContent='Open #Household in Buddies to see your board.';
+     else{
+      const note=state.messages.find(m=>m.kind==='notice');
+      if(note){feedback.textContent=note.body.startsWith('Board full')?'Board full. Remove a note first.':note.body;return}
+      if(op==='pin')input.value='';
+      board.removeAttribute('aria-busy');await run('pins')
+     }
+    }catch(e){feedback.textContent=e.message}finally{board.removeAttribute('aria-busy')}
+   }
+   if(!inside){button(actions,'Create or find Household',()=>run('board'));return}
+   const input=put(actions,'input');input.maxLength=140;input.placeholder='Write a note';
+   button(actions,'Pin a note',()=>{if(input.value.trim())run('pin',input.value.trim());else input.focus()});
+   button(actions,'Refresh notes',()=>run('pins'));
+   const choices=put(actions,'select');choices.setAttribute('aria-label','Choose a buddy');
+   for(const u of state.people.filter(u=>u.buddy&&u.status!=='room'&&u.id!==state.id))choices.add(new Option(u.name,u.name));
+   if(choices.length)button(actions,'Invite buddy',()=>{if(confirm('Invite '+choices.value+' with access to previous messages?'))run('invitebuddy',choices.value)});
+   else choices.hidden=true;
+   run('pins');
   });
   pane.className='drawField';
   const pad=put(pane,'canvas');pad.className='notePad';pad.setAttribute('aria-label','Draw a message');

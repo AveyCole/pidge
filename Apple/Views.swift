@@ -217,9 +217,18 @@ struct Conversation:View {
             log
             if !focused {
                 HStack {
-                    ForEach(["/help","/wink heart","/nudge"],id:\.self) { s in
-                        Button(s) { m.type(s); focused = true }
-                    }
+                    Menu("Messenger tools") {
+                        Menu("Reactions") {
+                            Button("Send a heart") { Task { await m.perform("send",["text":"/wink heart","tool":true]) } }
+                            Button("Wave") { Task { await m.perform("send",["text":"/wink wave","tool":true]) } }
+                            Button("Send a star") { Task { await m.perform("send",["text":"/wink star","tool":true]) } }
+                            Button("Nudge") { Task { await m.perform("nudge") } }
+                        }
+                        Button("Older messages") { Task { await m.perform("send",["text":"/older","tool":true]) } }
+                        Button("Back to live chat") { Task { await m.perform("send",["text":"/live","tool":true]) } }
+                        Button("Back online") { Task { await m.perform("send",["text":"/back","tool":true]) } }
+                        Button("Appear offline") { Task { await m.perform("send",["text":"/invisible on","tool":true]) } }
+                    }.disabled(m.sending)
                     Spacer()
                 }.lineLimit(1).padding(.horizontal)
             }

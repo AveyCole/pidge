@@ -210,7 +210,7 @@ partial class Pidge {
    tool("Chat",()=>settingsMenu.Show(mark,0,24),(w,h)=>Box(8,36,46,27));
    tool("Edit",()=>pop(entry,"Cut","Copy","Paste","Select all"),(w,h)=>Box(55,36,46,27));
    tool("View",()=>settingsMenu.Show(mark,0,24),(w,h)=>Box(102,36,55,27));
-   for(int i=0;i<3;i++){int n=i;tool(new[]{"B","I","U"}[i],()=>{if(entry.TextLength>0){info.Text="Finish your draft first.";return;}entry.Text="/style "+new[]{"bold","italic","underline"}[n];entry.Focus();},(w,h)=>Box(11+n*35,h-143,32,31));}
+   for(int i=0;i<3;i++){int n=i;tool(new[]{"B","I","U"}[i],()=>toolRun("style "+new[]{"bold","italic","underline"}[n]),(w,h)=>Box(11+n*35,h-143,32,31));}
    fernWindow();
   }
   fitEntry();

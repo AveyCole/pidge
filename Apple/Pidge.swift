@@ -211,7 +211,7 @@ func jpeg(_ data:Data, size:Int) throws -> Data {
         do {
             let data = try await fetch(args)
             let f = try JSONDecoder().decode(Feed.self,from:data)
-            if op == "send" { draft = ""; edit = .distantPast }
+            if op == "send" && fields["tool"] == nil { draft = ""; edit = .distantPast }
             if let id = to, id != room { sending = false; open(id) }
             else { update(f) }
         } catch { self.error = error.localizedDescription }

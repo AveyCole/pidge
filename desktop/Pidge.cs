@@ -198,9 +198,8 @@ partial class Pidge:Form{
  foreach(string tone in new[]{"Mint","Peach","Sky","Lilac","Off"})backgrounds.DropDownItems.Add(tone,null,(o,e)=>wallAction("wall "+tone.ToLowerInvariant()));
  menu.Items.Add("Record voice clip…",null,(o,e)=>recordVoice());
  var tools=new ToolStripMenuItem("Messenger tools");menu.Items.Add(tools);
- foreach(var item in new[]{"Create household board|board","View pinned notes|pins","Pin note|pin ","Mark done|done ","Reopen note|reopen ","Unpin note|unpin ","Guide|help","Wink|wink heart","Search|find ","By date|date ","Older|older","Return to live|live","Create room|room ","Invite to room|invitebuddy ","Members|members","Text style|style bold plum","Background|wall mint","Away|away ","Auto reply|reply ","Back|back","Invisible|invisible on","Now playing|playing ","Group|group ","Collapse|fold ","Expand|unfold ","Buddy sounds|sounds on","Watch buddy|watch on","Save photo shortcut|stamp ","Use shortcut|use "}){
- string[] pair=item.Split('|');tools.DropDownItems.Add(pair[0],null,(o,e)=>{if(entry.TextLength>0){info.Text="Finish your draft first.";return;}entry.Text="/"+pair[1];entry.SelectionStart=entry.TextLength;entry.Focus();});
- }
+ tools.DropDownItems.Add("Open");
+ tools.DropDownOpening+=(s,e)=>buildTools(tools);
  }
  if(!login&&studio)menu.Items.Add("Profile",null,(o,e)=>profile());
  if(!login)menu.Items.Add("Full screen    F11",null,(o,e)=>fullscreen());
@@ -255,6 +254,119 @@ partial class Pidge:Form{
  void send(){if(drawingMode){sendDrawing();return;}if(entry.Text.Trim()!="")call(new{op="send",text=entry.Text,to=room},entry.Text);}
  void approve(){if(busy||data==null||data.pending.Length==0)return;var r=data.pending[0];var a=MessageBox.Show((r.device?"Grant access to your account on another device?":"Allow "+r.name+" to join?")+"\nOnly approve if the code matches  "+r.code,"Pidge",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button3);if(a!=DialogResult.Cancel)call(new{op=a==DialogResult.Yes?"approve":"deny",code=r.code,to=room});}
  string previousRoom;int previousSeq=-1;
+ void toolRun(string action){
+  var dest=room;
+  if(busy){
+   var wait=new Timer{Interval=180};
+   wait.Tick+=(s,e)=>{if(!IsDisposed&&dest==room&&busy)return;wait.Stop();wait.Dispose();if(!IsDisposed&&dest==room)toolRun(action);};wait.Start();return;
+  }
+  call(new{op=action=="nudge"?"nudge":"send",to=room,text="/"+action},null,false,null,action);
+ }
+ void toolInput(string label,string prompt,string op,int limit){
+  using(var win=new Form{Text=label,Icon=Icon,BackColor=paper,ForeColor=ink,Font=Font,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false,ClientSize=new Size(378,156)}){
+   var hint=new Label{Text=prompt,Bounds=Box(18,14,342,30),TextAlign=ContentAlignment.MiddleLeft};
+   var edit=new TextBox{Bounds=Box(18,50,342,34),MaxLength=limit,BackColor=side,ForeColor=ink};
+   var date=new DateTimePicker{Bounds=edit.Bounds,Value=DateTime.UtcNow.Date};
+   var cancel=new Button{Text="Cancel",Bounds=Box(18,100,96,37),DialogResult=DialogResult.Cancel,FlatStyle=FlatStyle.Flat};
+   var apply=new Button{Text=label,Bounds=Box(125,100,235,37),FlatStyle=FlatStyle.Flat,BackColor=blue,ForeColor=night?Color.Black:Color.White};
+   cancel.FlatAppearance.BorderSize=apply.FlatAppearance.BorderSize=0;
+   if(style!="classic"){rounded(cancel,9);rounded(apply,9);}
+   win.Controls.AddRange(new Control[]{hint,op=="date"?(Control)date:edit,cancel,apply});
+   win.AcceptButton=apply;win.CancelButton=cancel;
+   apply.Click+=(s,e)=>{
+    string value=op=="date"?date.Value.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture):edit.Text.Trim();
+    if(value.Length==0){edit.Focus();return;}
+    if((op=="stamp"||op=="use")&&!System.Text.RegularExpressions.Regex.IsMatch(value,"^[a-zA-Z0-9_]+$")){hint.Text="Use letters, numbers or underscores.";return;}
+    if(op=="room"&&!System.Text.RegularExpressions.Regex.IsMatch(value,@"^[\w .!?-]+$")){hint.Text="Choose a room name without special symbols.";return;}
+    win.DialogResult=DialogResult.OK;
+   };
+   if(win.ShowDialog(this)==DialogResult.OK)toolRun(op+" "+(op=="date"?date.Value.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture):edit.Text.Trim()));
+  }
+ }
+ ToolStripMenuItem toolGroup(ToolStripMenuItem parent,string label){
+  var node=new ToolStripMenuItem(label);parent.DropDownItems.Add(node);
+  node.DropDown.BackColor=paper;node.DropDown.ForeColor=ink;return node;
+ }
+ void toolChoices(ToolStripMenuItem parent,params string[] items){
+  foreach(string item in items){
+   var spec=item.Split('|');
+   parent.DropDownItems.Add(spec[0],null,(s,e)=>{if(spec.Length==2)toolRun(spec[1]);else toolInput(spec[0].TrimEnd('…'),spec[2],spec[1],int.Parse(spec[3]));});
+  }
+ }
+ void buildTools(ToolStripMenuItem parent){
+  parent.DropDownItems.Clear();
+  var all=data==null?new R[0]:data.people;
+  var current=all.FirstOrDefault(v=>v.id==room);
+  bool group=current!=null&&current.status=="room",buddy=current!=null&&!group&&current.buddy;
+  var rooms=toolGroup(parent,"Rooms and household board");
+  toolChoices(rooms,"Create or find Household|board","Create private room…|room|Room name (up to 16 characters)|16");
+  if(group){
+   toolChoices(rooms,"View or edit pinned notes|pins","Pin a note…|pin|What should people remember?|140","Show members|members");
+   var invite=toolGroup(rooms,"Invite a buddy");
+   foreach(var user in all.Where(v=>v.id!=data.id&&v.buddy&&v.status!="room")){
+    string name=user.name;invite.DropDownItems.Add(name.Replace("&","&&"),null,(s,e)=>{
+     if(MessageBox.Show(this,"Invite "+name+" to "+current.name+"? They can read previous messages.","Room invitation",MessageBoxButtons.YesNo)==DialogResult.Yes)toolRun("invitebuddy "+name);
+    });
+   }
+   invite.Enabled=invite.DropDownItems.Count>0;
+  }else rooms.DropDownItems.Add("Open a room for notes and invites").Enabled=false;
+  var history=toolGroup(parent,"Search and history");
+  toolChoices(history,"Find messages…|find|Words or filename|100","Choose a date…|date|Message date (UTC)|10","Older messages|older","Back to live chat|live");
+  var reaction=toolGroup(parent,"Pictures and reactions");
+  toolChoices(reaction,"Send a heart|wink heart","Wave|wink wave","Send a star|wink star","Nudge|nudge","Save my last photo…|stamp|Choose a shortcut name|16","Send saved photo…|use|Shortcut name|16");
+  var status=toolGroup(parent,"Status and auto reply");
+  toolChoices(status,"Back online|back","Set away message…|away|Away message|60","Appear offline|invisible on","Show my presence|invisible off","Set auto reply…|reply|Reply when away|80","Turn off auto reply|reply off","Now playing…|playing|Artist and song|80","Clear now playing|playing off");
+  var text=toolGroup(parent,"Message style");
+  var selections=new List<ToolStripMenuItem>();
+  foreach(string name in new[]{"Bold","Italic","Underline","Serif","Mono","Plum","Navy","Forest"}){
+   var choice=new ToolStripMenuItem(name){CheckOnClick=true};
+   selections.Add(choice);text.DropDownItems.Add(choice);
+   choice.Click+=(s,e)=>{if(!choice.Checked)return;foreach(var other in selections)if(other!=choice&&(new[]{"Serif","Mono"}.Contains(name)&&new[]{"Serif","Mono"}.Contains(other.Text)||new[]{"Plum","Navy","Forest"}.Contains(name)&&new[]{"Plum","Navy","Forest"}.Contains(other.Text)))other.Checked=false;};
+  }
+  text.DropDown.Closing+=(s,e)=>{if(e.CloseReason==ToolStripDropDownCloseReason.ItemClicked&&selections.Any(v=>v.Selected))e.Cancel=true;};
+  text.DropDownItems.Add("Apply style",null,(s,e)=>toolRun("style "+String.Join(" ",selections.Where(v=>v.Checked).Select(v=>v.Text.ToLowerInvariant()))));
+  toolChoices(text,"Reset style|style off");
+  var people=toolGroup(parent,"Buddy groups and alerts");
+  toolChoices(people,"Enable buddy sounds|sounds on","Mute buddy sounds|sounds off");
+  if(buddy)toolChoices(people,"Group this buddy…|group|Group name|20","Remove from group|group off","Watch this buddy|watch on","Stop watching|watch off");
+  else people.DropDownItems.Add("Open a buddy chat for more options").Enabled=false;
+  foreach(string g in all.Where(v=>v.status!="room"&&!String.IsNullOrEmpty(v.group)).Select(v=>v.group).Distinct()){
+   var groupMenu=toolGroup(people,g.Replace("&","&&"));groupMenu.DropDownItems.Add("Collapse",null,(s,e)=>toolRun("fold "+g));groupMenu.DropDownItems.Add("Expand",null,(s,e)=>toolRun("unfold "+g));
+  }
+ }
+ void toolResults(R r,string action){
+  if(r.messages==null)return;
+  var menu=action=="pins"?new ContextMenuStrip{Font=Font,BackColor=paper,ForeColor=ink}:null;
+  var filtered=new List<R>();
+  foreach(var m in r.messages){
+   if(m.kind!="notice"){filtered.Add(m);continue;}
+   string line=m.body??"";
+   var note=System.Text.RegularExpressions.Regex.Match(line,@"^\[([ x])\](\d+) (.*)$");
+   if(note.Success){
+    if(menu!=null){
+     string id=note.Groups[2].Value,body=note.Groups[3].Value;bool done=note.Groups[1].Value=="x";
+     var row=new ToolStripMenuItem((done?"✓  ":"○  ")+(body.Length>52?body.Substring(0,52)+"…":body).Replace("&","&&")){ToolTipText=body};
+     row.DropDownItems.Add(done?"Reopen":"Mark done",null,(s,e)=>toolRun((done?"reopen ":"done ")+id));
+     row.DropDownItems.Add("Remove note…",null,(s,e)=>{if(MessageBox.Show(this,body,"Remove note?",MessageBoxButtons.YesNo)==DialogResult.Yes)toolRun("unpin "+id);});
+     menu.Items.Add(row);
+    }
+    continue;
+   }
+   if(line.StartsWith("Empty board."))continue;
+   if(line.StartsWith("History"))m.body="Viewing history. Open Search and history to return to live chat.";
+   else if(line.StartsWith("Open #"))m.body=line.Split(new[]{". ",", "},StringSplitOptions.None)[0]+". Use Rooms to invite a buddy.";
+   else if(line.StartsWith("Saved. Send"))m.body="Saved. Use Pictures and reactions to send it.";
+   else if(line.StartsWith("Board full"))m.body="Board full. Remove an old note first.";
+   filtered.Add(m);
+  }
+  r.messages=filtered.ToArray();
+  if(menu!=null){
+   if(menu.Items.Count==0)menu.Items.Add("No pinned notes yet").Enabled=false;
+   menu.Items.Add("Pin a note…",null,(s,e)=>toolInput("Pin a note","What should people remember?","pin",140));
+   menu.Closed+=(s,e)=>BeginInvoke((Action)(()=>menu.Dispose()));
+   menu.Show(this,new Point(log.Left+12,log.Top+12));
+  }
+ }
  void wallAction(string action){call(new{op="send",to=room,text="/"+action});}
  string wallKey="";
  async void updatePaper(string id){
@@ -315,7 +427,7 @@ partial class Pidge:Form{
  void attach(){using(var d=new OpenFileDialog()){if(d.ShowDialog()!=DialogResult.OK)return;try{if(new FileInfo(d.FileName).Length>8388608)throw new Exception("8 MB maximum");call(new{op="send",to=room,filename=Path.GetFileName(d.FileName),file=Convert.ToBase64String(File.ReadAllBytes(d.FileName))});}catch(Exception e){info.Text=e.Message;}}}
  async void download(R r){if(r==null)return;using(var d=new SaveFileDialog{FileName=Path.GetFileName(r.filename)})if(d.ShowDialog()==DialogResult.OK)try{var bytes=await client.GetByteArrayAsync("file/"+r.file);File.WriteAllBytes(d.FileName,bytes);}catch(Exception e){info.Text=e.Message;}}
 
- async void call(object q,string sent=null,bool polling=false,InkPaper posted=null){
+ async void call(object q,string sent=null,bool polling=false,InkPaper posted=null,string action=null){
  if(busy){info.Text="Connecting… try again in a moment.";return;}busy=true;
  try{if(key!="")client.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
  using(var res=await client.PostAsync("api",new StringContent(json.Serialize(q),Encoding.UTF8,"application/json"))){
@@ -324,7 +436,7 @@ partial class Pidge:Form{
  if(r.code!=null){save("pending",pending);info.Text="Waiting for approval     "+r.code;return;}
  if(r.key!=null||r.approved){key=r.key??pending;save("key",key);save("pending","");draw();return;}
  if(posted!=null&&!posted.IsDisposed)posted.ResetPage();
- if(sent==entry.Text)entry.Clear();data=r;render(r,polling);}
+ if(sent==entry.Text)entry.Clear();toolResults(r,action);data=r;render(r,polling);}
  }catch(Exception e){showTyping(false);info.Text=e.Message;}finally{busy=false;if(posted!=null&&!posted.IsDisposed)posted.Enabled=true;}}
  void roster(){if(data!=null)pals.RefreshPeople(data.people.Where(x=>x.id!=data.id&&(!x.folded||search.Text.Length>0)&&x.name.IndexOf(search.Text,StringComparison.OrdinalIgnoreCase)>=0).OrderByDescending(x=>x.buddy).ThenBy(x=>x.group).ThenBy(x=>x.name));}
  string cue(R r,bool polling,double now){

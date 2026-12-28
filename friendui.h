@@ -397,7 +397,7 @@ static int friends_screen(void){
 #endif
    const char *msg=tl.err[0]?tl.err:fstr(tl.result,"error");
    refreshNotice(fnotice,&missed,tl.op,msg,fdata!=NULL);
-   if(*msg){toolSending=0;cJSON_Delete(tl.result);}
+   if(*msg){waitingNotes=0;toolSending=0;cJSON_Delete(tl.result);}
    else{
     snprintf(fnick,sizeof fnick,"%s",fstr(tl.result,"name"));
     if(!strcmp(tl.op,"remove")){fsel[0]=ftyped[0]=0;pos=skip=confirm=0;}
@@ -407,7 +407,11 @@ static int friends_screen(void){
 #ifdef GEKKO
     acceptFaces(tl.result);
 #endif
-    toolSending=0;chatUpdate();
+    toolSending=0;friendlyTools(tl.result);chatUpdate();
+    if(waitingNotes){
+     waitingNotes=0;
+     if(!strcmp(notesRoom,fsel)&&notePicker()==-2){exitcode=-1;break;}
+    }
 #else
     cJSON_Delete(fdata);fdata=tl.result;
 #endif

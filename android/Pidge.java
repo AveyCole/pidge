@@ -281,7 +281,7 @@ void wallChoices(String id,boolean mine){
   if(offered)options.put("Use shared photo","followwall");
   if(owner&&offered)options.put("Stop sharing","unsharewall");
   for(String name:new String[]{"Mint","Peach","Sky","Lilac","Off"})options.put(name,"wall "+name.toLowerCase(java.util.Locale.ROOT));
-  for(String name:options.keySet())btn(panel,name,-1,()->{d.dismiss();api(obj("op","send","text","/"+options.get(name)));});
+  for(String name:options.keySet())btn(panel,name,-1,()->{d.dismiss();runTool(room,options.get(name));});
   btn(panel,"Cancel",-1,d::dismiss);ScrollView sc=new ScrollView(this);sc.addView(panel);d.setContentView(sc);d.show();
  }
  String loadingPaper="";
@@ -409,13 +409,20 @@ void wallChoices(String id,boolean mine){
   top.addView(pad,new LinearLayout.LayoutParams(0,-1,1));
   Runnable resize=()->{
    if(p!=inkFoot)return;
-   int ht=Math.min(dp(245),Math.max(dp(92),(parent.getHeight()-parent.getPaddingTop()-parent.getPaddingBottom()-dp(145))/2));
-   if(top.getLayoutParams().height!=ht){top.setLayoutParams(new LinearLayout.LayoutParams(-1,ht));if(follow)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
+   int ht=Math.min(dp(245),Math.max(dp(85),(parent.getHeight()-parent.getPaddingTop()-parent.getPaddingBottom()-dp(145))/2));
+   if(top.getLayoutParams().height!=ht||p.getLayoutParams().height!=ht+dp(55)){
+    p.setLayoutParams(new LinearLayout.LayoutParams(-1,ht+dp(55)));top.setLayoutParams(new LinearLayout.LayoutParams(-1,ht));if(follow)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
   };
-  p.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->resize.run());p.post(resize);
+  View.OnLayoutChangeListener adapt=(v,l,t,r,b,ol,ot,or,ob)->resize.run();
+  parent.addOnLayoutChangeListener(adapt);
+  p.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+   public void onViewAttachedToWindow(View v){}
+   public void onViewDetachedFromWindow(View v){parent.removeOnLayoutChangeListener(adapt);}
+  });
+  p.post(resize);
   int[] palette=night?new int[]{0xfffaf4dd,0xffff88b6,0xffffae6a,0xff67debb,0xff81baff,0xffc6a5ff}:new int[]{0xff242039,0xffbd3272,0xffc35c19,0xff247661,0xff356dcc,0xff7853bb};
   String[] names={"Ink","Berry","Orange","Forest","Blue","Purple"};
-  LinearLayout row=box(true);p.addView(row,-1,-2);
+  LinearLayout row=box(true);p.addView(row,-1,dp(48));
   btn(row,"Text",0,()->textMode(true));
   TextView erase=btn(row,"Erase",0,()->{});
   TextView size=btn(row,pad.brush==2?"Thin":pad.brush==5?"Fine":"Bold",0,()->{});
@@ -450,28 +457,143 @@ void wallChoices(String id,boolean mine){
    pad.renderNote(new Canvas(note));ByteArrayOutputStream bytes=new ByteArrayOutputStream();note.compress(Bitmap.CompressFormat.PNG,100,bytes);note.recycle();
    sendingPad=pad;outgoingInk=obj("op","send","filename","Drawing.png","file",Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP));sendWhenReady(outgoingInk,dest);
   });
-  for(int i=0;i<row.getChildCount();i++){TextView b=(TextView)row.getChildAt(i);b.setPadding(0,0,0,0);b.setTextSize(13);b.setSingleLine();b.setMinWidth(0);b.setTextColor(i==6?(studio?contrast:-1):ink);flat(b,i==6?(studio?accent:0xff19365b):side,10);((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(dp(1),dp(4),dp(1),0);}
+  for(int i=0;i<row.getChildCount();i++){TextView b=(TextView)row.getChildAt(i);b.setPadding(0,0,0,0);b.setTextSize(13);b.setSingleLine();b.setMinWidth(0);b.setMinHeight(0);b.getLayoutParams().height=dp(42);b.setTextColor(i==6?(studio?contrast:-1):ink);flat(b,i==6?(studio?accent:0xff19365b):side,10);((LinearLayout.LayoutParams)b.getLayoutParams()).setMargins(dp(1),dp(4),dp(1),0);}
   mark.run();row.getChildAt(6).setContentDescription("Send drawing");
  }
- void tools(){
-  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-  LinearLayout panel=box(false);skin(panel,0xffdeefff,0xfff5faff);
-  TextView heading=add(panel,label("Messenger tools"),-1);heading.setGravity(17);heading.setTextSize(23);heading.setTypeface(lobbyFace);
-  btn(panel,"Draw a note",-1,()->{d.dismiss();sketch();});
-  btn(panel,"Attach photo or file",-1,()->{d.dismiss();startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),1);});
-  btn(panel,"Chat background",-1,()->{d.dismiss();wallChoices("",false);});
-  btn(panel,"Record a voice clip",-1,()->{d.dismiss();recordClip();});
-  for(String pair:new String[]{"Create household board|/board","View pinned notes|/pins","Pin a note|/pin ","Mark done|/done ","Reopen note|/reopen ","Unpin note|/unpin ","Command guide|/help","Send a wink|/wink heart","Nudge|/nudge","Search this chat|/find ","Older messages|/older","Back to live chat|/live","New private room|/room ","Invite a buddy|/invitebuddy ","Room members|/members","Message style|/style bold plum","Set away|/away ","Away auto reply|/reply ","Back online|/back","Now playing|/playing ","Go invisible|/invisible on","Buddy group|/group ","Collapse group|/fold ","Expand group|/unfold ","Buddy sounds|/sounds on","Watch this buddy|/watch on","Save last photo as emoticon|/stamp ","Send saved emoticon|/use "}){
-   int split=pair.indexOf('|');
-   btn(panel,pair.substring(0,split),-1,()->{
-    if(entry.length()>0){Toast.makeText(this,"Finish your draft first",Toast.LENGTH_SHORT).show();return;}
-    d.dismiss();entry.setText(pair.substring(split+1));entry.setSelection(entry.length());entry.requestFocus();
-    ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(entry,0);
-   });
+ class ToolPage {
+  Dialog dialog=new Dialog(Pidge.this); LinearLayout panel=box(false);String dest=room;
+  ToolPage(String title,boolean sub){
+   dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+   flat(panel,paper,18);panel.setPadding(dp(12),dp(10),dp(12),dp(12));
+   LinearLayout head=add(panel,box(true),-1);
+   if(sub)btn(head,"‹",dp(44),()->go(Pidge.this::tools));
+   TextView label=add(head,label(title),0);label.setTextSize(19);label.setTypeface(lobbyFace);label.setTextColor(ink);label.setGravity(17);
+   btn(head,"×",dp(44),dialog::dismiss).setContentDescription("Close");
   }
-  ScrollView sc=new ScrollView(this);sc.addView(panel);d.setContentView(sc);d.show();
-  d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-  d.getWindow().setLayout(Math.min(dp(380),getResources().getDisplayMetrics().widthPixels-dp(24)),(int)(getResources().getDisplayMetrics().heightPixels*.78));
+  void go(Runnable next){dialog.dismiss();if(chat&&dest.equals(room))next.run();}
+  void action(String label,Runnable next){
+   TextView b=btn(panel,label,-1,()->go(next));flat(b,side,12);b.setTextColor(ink);b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);b.setPadding(dp(13),dp(7),dp(10),dp(7));
+  }
+  void send(String label,String op){action(label,()->runTool(dest,op));}
+  void ask(String label,String prompt,String op,int max){action(label,()->{
+   ToolPage form=new ToolPage(label,true);
+   EditText input=add(form.panel,field(prompt),-1);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(max)});
+   input.setSingleLine();input.setTextSize(16);
+   TextView submit=btn(form.panel,label,-1,()->{
+    String value=input.getText().toString().trim();
+    if(value.isEmpty()){input.setError(prompt);return;}
+    if((op.equals("stamp")||op.equals("use"))&&!value.matches("[a-zA-Z0-9_]{1,16}")){input.setError("Use letters, numbers or underscores");return;}
+    if(op.equals("room")&&!value.matches("[\\p{L}\\p{N}_ .!?-]+")){input.setError("Use a short name without symbols");return;}
+    form.go(()->runTool(dest,op+" "+value));
+   });
+   input.setOnEditorActionListener((v,i,e)->{submit.performClick();return true;});
+   form.show();input.requestFocus();form.dialog.getWindow().setSoftInputMode(4);
+  });}
+  void show(){
+   ScrollView sc=new ScrollView(Pidge.this);sc.addView(panel);dialog.setContentView(sc);dialog.show();
+   Window win=dialog.getWindow();win.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+   win.setLayout(Math.min(dp(390),getResources().getDisplayMetrics().widthPixels-dp(20)),-2);
+  }
+ }
+ void runTool(String dest,String action){
+  if(!chat||!dest.equals(room)||isDestroyed())return;
+  if(busy){h.postDelayed(()->runTool(dest,action),180);return;}
+  api(obj("op",action.equals("nudge")?"nudge":"send","text","/"+action,"tool",true));
+ }
+ void toolResults(JSONObject q,JSONObject j){
+  JSONArray rows=j.optJSONArray("messages");if(rows==null)return;
+  boolean pins=q.optBoolean("tool")&&q.optString("text").equals("/pins")&&chat;
+  ToolPage list=pins?new ToolPage("Pinned notes",true):null;
+  int total=0;
+  for(int n=rows.length()-1;n>=0;n--){
+   JSONObject m=rows.optJSONObject(n);if(m==null||!"notice".equals(m.optString("kind")))continue;
+   String line=m.optString("body");
+   if(line.matches("^\\[[ x]\\][0-9]+ .*")){
+    if(pins){
+     String id=line.substring(3,line.indexOf(' ',3)),note=line.substring(line.indexOf(' ',3)+1);boolean done=line.startsWith("[x]");
+     list.action((done?"✓  ":"○  ")+note,()->{
+      ToolPage actions=new ToolPage("Note",true);add(actions.panel,label(note),-1);
+      actions.send(done?"Reopen":"Mark done",(done?"reopen ":"done ")+id);
+      actions.action("Remove note…",()->{ToolPage confirm=new ToolPage("Remove note?",true);add(confirm.panel,label(note),-1);confirm.send("Remove","unpin "+id);confirm.show();});
+      actions.action("All notes",()->runTool(room,"pins"));actions.show();
+     });total++;
+    }
+    rows.remove(n);continue;
+   }
+   if(line.startsWith("Empty board.")){rows.remove(n);continue;}
+   if(line.contains("/")){
+    if(line.startsWith("Open #"))line=line.split("[.,] ")[0]+". Use Rooms to invite a buddy.";
+    else if(line.startsWith("History"))line="Viewing chat history. Open Search & history to return to live chat.";
+    else if(line.startsWith("Saved."))line="Saved. Open Pictures & reactions to send it.";
+    else if(line.startsWith("Board full"))line="Board full. Remove a pinned note first.";
+    else if(line.startsWith("Open a private"))line="Open a private room or create a household board.";
+    try{m.put("body",line);}catch(Exception ignored){}
+   }
+  }
+  if(pins){if(total==0)add(list.panel,label("No pinned notes yet."),-1);list.ask("Pin a note","What should people remember?","pin",140);list.show();}
+ }
+ void tools(){
+  ToolPage main=new ToolPage("Messenger tools",false);
+  JSONArray people=state==null?new JSONArray():state.optJSONArray("people");
+  ArrayList<String> buddies=new ArrayList<>();Set<String> groups=new TreeSet<>();
+  boolean inside=false,dm=false;
+  for(int i=0;people!=null&&i<people.length();i++){
+   JSONObject person=people.optJSONObject(i);if(person==null||person.optString("id").equals(state.optString("id")))continue;
+   boolean isRoom="room".equals(person.optString("status"));
+   if(person.optString("id").equals(room)){inside=isRoom;dm=!isRoom&&person.optBoolean("buddy");}
+   if(!isRoom&&person.optBoolean("buddy")){
+    buddies.add(person.optString("name"));String group=person.optString("group");if(!group.isEmpty())groups.add(group);
+   }
+  }
+  final boolean isRoom=inside,isBuddy=dm;
+  main.action("Draw a message",this::sketch);
+  main.action("Attach a photo or file",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),1));
+  main.action("Record a voice clip",this::recordClip);
+  main.action("Pictures & reactions",()->{
+   ToolPage p=new ToolPage("Pictures & reactions",true);
+   p.send("Send a heart","wink heart");p.send("Wave","wink wave");p.send("Send a star","wink star");p.send("Nudge","nudge");
+   p.ask("Save my last photo","Shortcut name","stamp",16);p.ask("Send saved photo","Shortcut name","use",16);p.show();
+  });
+  main.action("Rooms & household board",()->{
+   ToolPage p=new ToolPage("Rooms & board",true);
+   p.send("Create or find Household","board");p.ask("Create a private room","Room name","room",16);
+   if(isRoom){
+    p.send("View or edit pinned notes","pins");p.ask("Pin a note","Note for this room","pin",140);
+    p.send("Show members","members");
+    p.action("Invite a buddy",()->{ToolPage pick=new ToolPage("Invite a buddy",true);
+     add(pick.panel,label(buddies.isEmpty()?"Add a buddy first.":"Invited buddies can read earlier messages in this room."),-1);
+     for(String name:buddies)pick.action(name,()->{ToolPage ok=new ToolPage("Share room history?",true);ok.send("Invite "+name,"invitebuddy "+name);ok.show();});pick.show();
+    });
+   }else add(p.panel,label("Open a room in Buddies to pin notes or invite someone."),-1);
+   p.show();
+  });
+  main.action("Search & history",()->{
+   ToolPage p=new ToolPage("Search & history",true);p.ask("Search messages","Words or filename","find",100);
+   p.action("Choose date (UTC)",()->{Calendar now=Calendar.getInstance();new DatePickerDialog(this,(v,y,m,d)->runTool(p.dest,String.format(Locale.US,"date %04d-%02d-%02d",y,m+1,d)),now.get(Calendar.YEAR),now.get(Calendar.MONTH),now.get(Calendar.DAY_OF_MONTH)).show();});
+   p.send("Older messages","older");p.send("Back to live chat","live");p.show();
+  });
+  main.action("Status & auto reply",()->{
+   ToolPage p=new ToolPage("Status & replies",true);
+   p.send("Back online","back");p.ask("Set away message","Away message","away",60);p.send("Appear offline","invisible on");p.send("Show my presence","invisible off");
+   p.ask("Set auto reply","Reply when away","reply",80);p.send("Turn off auto reply","reply off");
+   p.ask("Now playing","Artist and song","playing",80);p.send("Clear now playing","playing off");p.show();
+  });
+  main.action("Message style",()->{
+   ToolPage p=new ToolPage("Message style",true);ArrayList<String> chosen=new ArrayList<>();
+   for(String option:new String[]{"Bold","Italic","Underline","Serif","Mono","Plum","Navy","Forest"}){
+    CheckBox c=add(p.panel,new CheckBox(this),-1);c.setText(option);c.setTextColor(ink);
+    c.setOnCheckedChangeListener((v,on)->{if(on)chosen.add(option);else chosen.remove(option);});
+   }
+   p.action("Apply style",()->runTool(p.dest,"style "+(chosen.isEmpty()?"off":android.text.TextUtils.join(" ",chosen))));p.send("Reset style","style off");p.show();
+  });
+  main.action("Chat background",()->wallChoices("",false));
+  main.action("Buddy groups & alerts",()->{
+   ToolPage p=new ToolPage("Buddies",true);p.send("Enable buddy sounds","sounds on");p.send("Mute buddy sounds","sounds off");
+   if(isBuddy){p.ask("Group this buddy","Group name","group",20);p.send("Remove from group","group off");p.send("Watch this buddy","watch on");p.send("Stop watching","watch off");}
+   else add(p.panel,label("Open a buddy chat to assign a group or watch their status."),-1);
+   for(String group:groups){p.send("Collapse "+group,"fold "+group);p.send("Expand "+group,"unfold "+group);}p.show();
+  });
+  main.show();
  }
  android.media.MediaRecorder mic;File voice;Dialog recording;
  void recordClip(){
@@ -740,7 +862,7 @@ void wallChoices(String id,boolean mine){
  JSONObject j=new JSONObject(new String(read(c.getInputStream()),"UTF-8"));
  runOnUiThread(()->{busy=false;if(isDestroyed())return;settleInk(q,true);if(q.has("file"))noticeFile("Attachment sent");if(j.has("code")){secret=q.optString("secret");pref.edit().putString("pending",secret).apply();info.setText("Match "+j.optString("code")+" on the approving device.");}
  else if(j.optBoolean("approved")){key=secret;secret="";pref.edit().putString("key",key).remove("pending").apply();draw();api(obj("op","sync"));}
- else if(target.equals(room)){if(chat&&q.has("text")&&entry.getText().toString().equals(q.optString("text")))entry.setText("");state=j;render(j);if(q.optString("op").equals("profile"))Toast.makeText(this,"Profile saved",Toast.LENGTH_SHORT).show();if(q.optString("op").equals("buddy"))state=null;}});
+ else if(target.equals(room)){toolResults(q,j);if(chat&&!q.optBoolean("tool")&&q.has("text")&&entry.getText().toString().equals(q.optString("text")))entry.setText("");state=j;render(j);if(q.optString("op").equals("profile"))Toast.makeText(this,"Profile saved",Toast.LENGTH_SHORT).show();if(q.optString("op").equals("buddy"))state=null;}});
  }catch(Exception e){runOnUiThread(()->{busy=false;if(isDestroyed())return;settleInk(q,false);if(q.has("file"))noticeFile("Upload not confirmed. Check the chat before retrying. "+e.getMessage());showTyping(false);info.setText(e.getMessage());if(String.valueOf(e.getMessage()).startsWith("Request expired")){secret="";pref.edit().remove("pending").apply();}});}}).start();}
  HttpURLConnection connect(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(base+path).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(10000);c.setReadTimeout(20000);if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);return c;}
  byte[] read(InputStream in)throws Exception{try(InputStream s=in){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] a=new byte[16384];for(int n;(n=s.read(a))!=-1;){if(b.size()+n>8388608)throw new IOException("8 MB maximum");b.write(a,0,n);}return b.toByteArray();}}
