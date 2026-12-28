@@ -61,7 +61,7 @@ function tick(){
  const d=new Date();$('time').textContent=$('#idle strong').textContent=stamp(d);
  $('#date').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
  $('#idle').classList.toggle('night',d.getHours()>=22||d.getHours()<7);
- if(state&&Date.now()-last>180000&&!sending&&!$('#body').value&&document.activeElement!==$('#body'))sleep()
+ if(state&&Date.now()-last>180000&&!document.querySelector(".inkOpen")&&!sending&&!$('#body').value&&document.activeElement!==$('#body'))sleep()
 }
 function sleep(){$('#idle').hidden=false;$('#body').blur()}
 $('#clock').onclick=sleep;
@@ -90,6 +90,7 @@ for(const p of [Object.assign({id:'plaza'},user('plaza')),...state.people.filter
 }
 function openRoom(id){
  if(sending)return;
+ if(id!==room)document.dispatchEvent(new Event('inkRoomChange'));
  drafts.set(room,$('#body').value);room=store.homeRoom=id;$('#body').value=drafts.get(id)||'';edit=0;
  $('#target').textContent=user(id).name;$('#presence').textContent='Connecting…';$('#typing').textContent='';$('#log').textContent='';revision='';roster();sync()
 }
@@ -177,24 +178,41 @@ function classicChat(el,r){
 
 // Drawings are ordinary image messages. No special server or client required.
 (function perchTools(home){
- const dock=document.getElementById(home?'sound':'audio');
+ const form=document.getElementById(home?'compose':'composer'),field=document.getElementById(home?'body':'draft');
  const put=(p,t,label)=>{const e=document.createElement(t);e.textContent=label||'';p.append(e);return e};
  const button=(p,label,go)=>{let b=put(p,'button',label);b.type='button';b.onclick=go;return b};
- const tools=button(dock.parentNode,'✎',()=>openPanel());tools.title='Draw a note';tools.setAttribute('aria-label',tools.title);
+ const tools=button(form,'✎',openPanel);tools.title='Draw a note';tools.setAttribute('aria-label',tools.title);
+ tools.className='drawSwitch';form.insertBefore(tools,field);
+ let cached=null;
+ document.addEventListener('inkRoomChange',()=>{if(cached)cached.close(true)});
  function openPanel(){
   if(!state)return;
-  const target=room,modal=put(document.body,'div');modal.className='perchModal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+  if(cached&&cached.target===room)return cached.show();
+  if(cached)cached.close(true);
+  const target=room,modal=put(form.parentNode,'div'),log=document.getElementById('log');
+  modal.className='inkComposer';modal.setAttribute('role','group');modal.setAttribute('aria-label','Drawing paper');
   const pane=put(modal,'div'),row=put(pane,'div');row.className='perchButtons';
-  const close=()=>{modal.remove();document.removeEventListener('keydown',esc);tools.focus()};
-  const esc=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',esc);
-  put(row,'b','Draw a note');button(row,'Close',close).focus();
+  function resize(open){
+   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
+   form.parentNode.classList.toggle('inkOpen',open);modal.hidden=!open;
+   if(bottom)log.scrollTop=log.scrollHeight
+  }
+  function close(discard=false){
+   resize(false);document.removeEventListener('keydown',esc);
+   if(discard){observer.disconnect();modal.remove();cached=null}else field.focus()
+  }
+  const esc=e=>{if(e.key==='Escape'){if(pane.hidden)backToPaper();else close()}};
+  const textButton=button(row,'Text',()=>close());
+  function show(){field.blur();resize(true);document.addEventListener('keydown',esc);textButton.focus({preventScroll:true})}
+  cached={target,show};
+  function backToPaper(){if(modal.lastChild!==pane)modal.lastChild.remove();pane.hidden=false}
   button(row,'Board',()=>{
-   pane.replaceChildren();const back=button(pane,'Close',close);
-   put(pane,'h3','Household board');
+   pane.hidden=true;const board=put(modal,'div');button(board,'Back',backToPaper);
+   put(board,'h3','Household board');
    const inside=state.people.some(p=>p.id===room&&p.status==='room');
-   put(pane,'p',inside?'Notes stay in this private room. New members can read earlier posts.':'Create your private board, then open #Household in Buddies to add notes or invite someone.');
-   const input=put(pane,'input');input.maxLength=140;input.placeholder='Note, number or buddy';input.hidden=!inside;
-   const actions=put(pane,'div');actions.className='perchButtons';
+   put(board,'p',inside?'Notes stay in this private room. New members can read earlier posts.':'Create your private board, then open #Household in Buddies to add notes or invite someone.');
+   const input=put(board,'input');input.maxLength=140;input.placeholder='Note, number or buddy';input.hidden=!inside;
+   const actions=put(board,'div');actions.className='perchButtons';
    const options=inside?{'View notes':'pins','Pin':'pin','Done':'done','Reopen':'reopen','Unpin':'unpin','Invite buddy':'invitebuddy'}:{'Create board':'board'};
    for(const [name,op] of Object.entries(options))button(actions,name,async()=>{
     const arg=input.value.trim();
@@ -205,32 +223,44 @@ function classicChat(el,r){
     try{
      if(home){if(sending)return;generation++;sending=true;try{let r=await api({op:'send',to:target,text});if(room===target)render(r)}finally{sending=false}}
      else await sync('send',{text});
-     close();
+     if(modal.isConnected)backToPaper();
     }catch(e){alert(e.message)}
    });
   });
-  const pad=put(pane,'canvas');pad.className='notePad';pad.width=768;pad.height=384;
-  const paper=document.createElement('canvas');paper.width=768;paper.height=384;
-  const strokes=paper.cloneNode(),g=strokes.getContext('2d'),view=pad.getContext('2d'),ruled=paper.getContext('2d');
-  ruled.fillStyle='#fffef9';ruled.fillRect(0,0,768,384);ruled.fillStyle='#d9e9f6';
-  for(let i=32;i<384;i+=32)ruled.fillRect(0,i-1,768,2);
-  ruled.fillStyle='#ffcaca';ruled.fillRect(47,0,2,384);
+  pane.className='drawField';
+  const pad=put(pane,'canvas');pad.className='notePad';pad.setAttribute('aria-label','Draw a message');
+  const paper=document.createElement('canvas'),strokes=paper.cloneNode(),g=strokes.getContext('2d'),view=pad.getContext('2d'),ruled=paper.getContext('2d');
+  function fit(ctx,b){
+   const w=ctx.canvas.width,h=ctx.canvas.height,k=Math.min(w/b.width,h/b.height);
+   ctx.drawImage(b,(w-b.width*k)/2,(h-b.height*k)/2,b.width*k,b.height*k)
+  }
+  function resizeCanvas(){
+   if(!pad.clientWidth||!pad.clientHeight||held!==null)return;
+   const k=Math.min(2,1920/pad.clientWidth,840/pad.clientHeight);
+   const w=Math.round(pad.clientWidth*k),h=Math.round(pad.clientHeight*k);
+   if(w===paper.width&&h===paper.height)return;
+   const old=strokes.cloneNode();old.getContext('2d').drawImage(strokes,0,0);
+   for(const c of [pad,paper,strokes]){c.width=w;c.height=h}
+   fit(g,old);ruled.fillStyle='#f7f1f8';ruled.fillRect(0,0,w,h);
+   ruled.fillStyle='#e0d5e6';for(let y=23*k;y<h;y+=23*k)ruled.fillRect(0,Math.round(y),w,Math.max(1,Math.round(k)));
+   refresh()
+  }
   const stack=[],redo=[];let held=null,color='#242039',width=5,erase=false;
   function refresh(){view.drawImage(paper,0,0);view.drawImage(strokes,0,0)}
   function stash(s){if(s.length===10)s.shift();const image=strokes.cloneNode();image.getContext('2d').drawImage(strokes,0,0);s.push(image)}
   function save(){stash(stack);redo.length=0}
-  function step(from,to){if(from.length&&held===null){stash(to);g.save();g.globalCompositeOperation='copy';g.drawImage(from.pop(),0,0);g.restore();refresh()}}
-  refresh();
+  function step(from,to){if(!post.disabled&&from.length&&held===null){stash(to);g.save();g.globalCompositeOperation='copy';g.clearRect(0,0,pad.width,pad.height);fit(g,from.pop());g.restore();refresh()}}
+  const observer=new ResizeObserver(resizeCanvas);observer.observe(pad);
   function stroke(e,start){
-   let r=pad.getBoundingClientRect(),x=(e.clientX-r.left)*768/r.width,y=(e.clientY-r.top)*384/r.height;
+   let r=pad.getBoundingClientRect(),x=(e.clientX-r.left)*pad.width/r.width,y=(e.clientY-r.top)*pad.height/r.height;
    g.globalCompositeOperation=erase?'destination-out':'source-over';
-   g.lineWidth=erase?Math.max(26,width*3):width;g.lineCap=g.lineJoin='round';g.strokeStyle=color;
+   g.lineWidth=(erase?Math.max(26,width*3):width)*pad.width/(2*r.width);g.lineCap=g.lineJoin='round';g.strokeStyle=color;
    if(start){g.beginPath();g.moveTo(x-.01,y)}
    g.lineTo(x,y);g.stroke();g.beginPath();g.moveTo(x,y);
   }
   pad.oncontextmenu=e=>e.preventDefault();
   pad.onpointerdown=e=>{
-   if(held!==null||!e.isPrimary)return;
+   if(post.disabled||held!==null||!e.isPrimary)return;report.textContent='';
    held=e.pointerId;erase=color==='white'||e.button===2||e.button===5;
    pad.setPointerCapture(held);save();stroke(e,true);refresh()
   };
@@ -239,21 +269,21 @@ function classicChat(el,r){
    for(const pt of history)stroke(pt,false);
    stroke(e,false);refresh();
   };
-  pad.onpointerup=e=>{if(held===e.pointerId){stroke(e,false);refresh();held=null}};
+  pad.onpointerup=e=>{if(held===e.pointerId){stroke(e,false);refresh();held=null;resizeCanvas()}};
   pad.onpointercancel=pad.onlostpointercapture=e=>{if(held===e.pointerId)held=null};
-  const bar=put(pane,'div');bar.className='perchButtons';
+  const bar=put(pane,'div');bar.className='perchButtons palette';
   ['#242039','#bd3272','#c35c19','#247661','#356dcc','#7853bb','white'].forEach((v,i)=>{
-   let b=button(bar,i===6?'Erase':'●',()=>{color=v;for(const child of bar.children)child.removeAttribute('aria-pressed');b.setAttribute('aria-pressed','true')});
-   b.setAttribute('aria-label',['Ink','Berry','Orange','Forest','Blue','Purple','Erase'][i]);if(i!==6)b.style.color=v;if(!i)b.setAttribute('aria-pressed','true');
+   let b=button(i===6?row:bar,i===6?'Erase':'',()=>{color=v;for(const child of pane.querySelectorAll('[aria-pressed]'))child.removeAttribute('aria-pressed');b.setAttribute('aria-pressed','true')});
+   b.setAttribute('aria-label',['Ink','Berry','Orange','Forest','Blue','Purple','Erase'][i]);if(i!==6)b.style.setProperty('--pen',v);if(!i)b.setAttribute('aria-pressed','true');
   });
-  const foot=put(pane,'div');foot.className='perchButtons';
+  const foot=row;
   const size=button(foot,'Fine',()=>{width=width===5?12:width===12?2:5;size.textContent=width===12?'Bold':width===2?'Thin':'Fine'});
   button(foot,'Undo',()=>step(stack,redo));button(foot,'Redo',()=>step(redo,stack));
-  button(foot,'Clear',()=>{if(held===null){save();g.clearRect(0,0,768,384);refresh()}});
+  button(foot,'Clear',()=>{if(!post.disabled&&held===null){save();g.clearRect(0,0,pad.width,pad.height);refresh()}});
   const report=put(foot,'small');
   const post=button(foot,'Send',async()=>{
-   if(held!==null)return;
-   const filled=new Uint32Array(g.getImageData(0,0,768,384).data.buffer).some(v=>v!==0);
+   if(post.disabled||held!==null||!key)return;
+   const filled=new Uint32Array(g.getImageData(0,0,pad.width,pad.height).data.buffer).some(v=>v!==0);
    if(!filled||room!==target){report.textContent=filled?'Chat changed':'Draw something first';return}
    post.disabled=true;
    const file=pad.toDataURL().split(',')[1];
@@ -263,8 +293,10 @@ function classicChat(el,r){
      generation++;sending=true;
      try{const data=await api({op:'send',to:target,file,filename:'Drawing.png'});if(room===target)render(data)}finally{sending=false}
     }else await sync('send',{file,filename:'Drawing.png'});
-    close()
-   }catch(e){report.textContent=e.message;post.disabled=false}
+    stack.length=redo.length=0;g.clearRect(0,0,pad.width,pad.height);refresh();report.textContent='';
+   }catch(e){report.textContent=e.message}finally{post.disabled=false}
   });
+  post.className='inkSend';report.setAttribute('role','status');
+  show();resizeCanvas();
  }
 })(true);

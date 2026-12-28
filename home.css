@@ -37,13 +37,27 @@ footer{padding:0 16px 14px;background:#fffcf7}#typing{height:26px;padding-left:2
  #toast{top:calc(8px + env(safe-area-inset-top,0px))}
 }
 
-.perchModal{position:fixed;inset:0;display:grid;place-items:center;background:#171528aa;z-index:5000;padding:10px;overflow:auto}
-.perchModal>div{width:min(680px,94vw);background:#f4eef7;color:#302743;padding:12px;box-sizing:border-box;border-radius:16px;max-height:95vh;overflow:auto}
-.perchButtons{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:6px 0}
-.perchModal button{border:1px solid #ddd1e4;border-radius:10px;padding:6px 10px;min-height:38px;background:#fff;color:#382849;font-size:15px;min-width:0;flex:none}
-.perchButtons button[aria-pressed]{outline:2px solid #705496}
-.notePad{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
-
-.perchModal input{max-width:95%;padding:8px}
-
-.notePad{cursor:crosshair;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+footer.inkOpen>:not(.inkComposer),.inkComposer[hidden],.inkComposer>div[hidden]{display:none!important}
+#composer .drawSwitch,#compose .drawSwitch{font-size:23px;line-height:1;padding:5px 10px;min-width:38px;align-self:stretch;margin:0 4px 0 0}
+#compose input,#composer textarea{min-width:0}
+.inkComposer{max-height:min(55vh,405px);overflow:auto;background:#f7f1f8;color:#302743;border-radius:14px;border:1px solid #dfd2e2}
+.inkComposer>div:not(.drawField){padding:8px}
+.inkComposer .drawField{display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:clamp(105px,32vh,295px) auto;align-items:stretch}
+.perchButtons{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.inkComposer button{border:0;border-radius:10px;padding:5px 10px;min-height:36px;background:#fffcfe;color:#382849;font-size:15px;min-width:0;flex:none}
+.drawField>.perchButtons:first-child{grid-column:1/3;grid-row:2;padding:4px 6px}
+.inkComposer .palette{grid-row:1;grid-column:1;display:grid;grid-template-rows:repeat(6,1fr);justify-items:center;gap:0}
+.inkComposer .palette button{padding:0;display:grid;place-items:center;background:transparent;min-height:0;min-width:0;width:100%;height:100%;box-shadow:none;border:none;outline-offset:-2px}
+.inkComposer .palette button::before{content:"";width:17px;height:17px;background:var(--pen);border-radius:50%}
+.inkComposer .palette button[aria-pressed]::before{box-shadow:0 0 0 2px #f7f1f8,0 0 0 4px var(--pen)}
+.inkComposer .perchButtons:first-child button[aria-pressed],.inkComposer button.inkSend{background:#613b77;color:#fff}
+.inkComposer button.inkSend{font-weight:bold;margin-left:auto}
+.inkComposer small:empty{display:none}
+.notePad{grid-column:2;grid-row:1;width:100%;height:100%;min-width:0;min-height:0;display:block;touch-action:none;cursor:crosshair;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.inkComposer input{max-width:95%;padding:8px}
+@media(max-width:700px),(max-height:570px){
+ .inkComposer .drawField{grid-template-columns:58px minmax(0,1fr);grid-template-rows:clamp(98px,31vh,225px) auto}
+ .inkComposer .palette{grid-template-rows:repeat(3,1fr);grid-template-columns:1fr 1fr}
+ .inkComposer button{font-size:13px;padding:3px 5px}
+ .drawField>.perchButtons:first-child{gap:2px;padding:3px}
+}

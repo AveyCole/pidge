@@ -3,12 +3,14 @@
 ## Drawing and household notes
 
 - **Windows** — Click Draw or the pencil beside the message box, or press Ctrl+D. Drag with the mouse, finger or pen. Right-drag to erase. Ctrl+Z undoes a stroke and Ctrl+Y redoes it.
-- **Android and G2** — Tap the pencil beside the message field. Draw with your finger, stylus or mouse. Tap Fine to cycle pen sizes. Tap the white swatch to erase.
-- **Web and Home** — Open the pencil in the header. Drag to write or sketch. The Board button opens household notes.
+- **Android and G2** — Tap the pencil beside the message field. Draw with your finger, stylus or mouse. Tap Fine to cycle pen sizes. Tap Erase to switch to the eraser.
+- **Web and Home** — Select the pencil next to the message field. Drag to write or sketch. The Board button opens household notes.
 - **Wii and 3DS** — Select Draw a note in Messenger tools. Hold A with the Wii pointer or use the 3DS stylus.
 - **KOReader** — Open Menu from Pidge Paper. The sketchpad uses monochrome ink. E-ink refresh speed varies.
 
-Windows, Android, Web and Home share a 768 × 384 ruled page with six inks, three widths and ten steps of undo and redo. Send posts a PNG photo to the current conversation. Other clients display it like any other photo. Each person draws and sends their own notes.
+On Windows, Android, Web and Home the message box expands into lined paper below the conversation. Select **Text** to resume typing. Switching between text and drawing in the same chat preserves both drafts. Send a sketch before changing chats or closing Pidge. On Windows, Escape returns to typing and Ctrl+Enter sends the drawing.
+
+The entire message field is lined. Choose one of six round color swatches on the left, then draw anywhere in the field. Fine cycles through three widths. Undo and Redo keep up to ten steps. The picture follows the field size and keeps your strokes in proportion. Send posts a PNG photo to the current conversation. Other clients display it like any other photo. Each person draws and sends their own notes.
 
 ### Private household board
 

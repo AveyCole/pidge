@@ -141,6 +141,11 @@ partial class Pidge:Form{
  else{FormBorderStyle=custom?FormBorderStyle.None:FormBorderStyle.Sizable;full=false;Bounds=previous;WindowState=previousState;arrange();}
  }
  protected override bool ProcessCmdKey(ref Message m,Keys k){
+ if(drawingMode){
+  if(k==Keys.Escape){endInk();return true;}
+  if(k==(Keys.Control|Keys.Z)||k==(Keys.Control|Keys.Y)||k==(Keys.Control|Keys.Shift|Keys.Z)){if(inlineInk.Enabled)inlineInk.Step(k!=(Keys.Control|Keys.Z));return true;}
+  if(k==(Keys.Control|Keys.Enter)){sendDrawing();return true;}
+ }
  if(k==(Keys.Control|Keys.D)&&!String.IsNullOrEmpty(key)){drawNote();return true;}
  if(k==(Keys.Control|Keys.E)&&!String.IsNullOrEmpty(key)){ShowSmileys();return true;}
  if(k==Keys.Escape&&log!=null&&log.expanded!=null){log.ClosePhoto();return true;}
@@ -159,11 +164,19 @@ partial class Pidge:Form{
  else if(c==info||c==composer){r.Y+=dy;r.Width+=dx;}
  else{if(r.X>=464)r.X+=dx;if(r.Y>=386)r.Y+=dy;}
  if(custom&&slots.ContainsKey(c))r=slots[c](ClientSize.Width,ClientSize.Height);
- else studioLayout(c,ref r,dx,dy);c.Bounds=r;
+ else studioLayout(c,ref r,dx,dy);
+ if(drawingMode){
+  int extra=Math.Max(0,Math.Min(custom?275:206,(ClientSize.Height-(custom?300:280))*55/100));
+  if(c==log)r.Height-=extra;
+  else if(c==composer){r.Y-=extra;r.Height+=extra;}
+  else if(fern&&r.Y==ClientSize.Height-143)r.Y-=extra;
  }
- 
+ c.Bounds=r;
+ }
+ layoutInk();
  }
  void draw(){
+ drawingMode=false;inkHidden.Clear();
  laying=true;resetStudio();original.Clear();pulse.Stop();setup();SuspendLayout();while(Controls.Count>0)Controls[0].Dispose();signature="";Font=studio?face(bodyIndex,11):glass?face(pairing*2+1,11):new Font(pixel?"Consolas":"Tahoma",10,FontStyle.Regular,GraphicsUnit.Point);ForeColor=studio?ink:Color.Black;BackColor=studio?side:Color.FromArgb(212,208,200);
  bool login=key=="";
  if(login)ClientSize=new Size(466,300);
@@ -238,8 +251,8 @@ partial class Pidge:Form{
  void refresh(){if(busy)return;if(key!="")call(new{op="sync",to=room,typing=entry.Text.Length>0&&(DateTime.Now-typed).TotalSeconds<4},null,true);else if(pending!="")call(new{op="poll",secret=pending});}
  Dictionary<string,byte[]> photoCache=new Dictionary<string,byte[]>();
  System.Threading.SemaphoreSlim photoSlots=new System.Threading.SemaphoreSlim(2);
- void change(string id){if(busy||room==id)return;if(entry.Text!=""&&MessageBox.Show("Discard this draft?","Pidge",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;entry.Clear();clear.Available=false;showTyping(false);seen=-1;wasTyping=false;data=null;room=id;signature="";updatePaper("");log.Clear();heading.Font=Font;heading.Text="Connecting…";refresh();}
- void send(){if(entry.Text.Trim()!="")call(new{op="send",text=entry.Text,to=room},entry.Text);}
+ void change(string id){if(busy||room==id)return;if(entry.Text!=""&&MessageBox.Show("Discard this draft?","Pidge",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;endInk();entry.Clear();clear.Available=false;showTyping(false);seen=-1;wasTyping=false;data=null;room=id;signature="";updatePaper("");log.Clear();heading.Font=Font;heading.Text="Connecting…";refresh();}
+ void send(){if(drawingMode){sendDrawing();return;}if(entry.Text.Trim()!="")call(new{op="send",text=entry.Text,to=room},entry.Text);}
  void approve(){if(busy||data==null||data.pending.Length==0)return;var r=data.pending[0];var a=MessageBox.Show((r.device?"Grant access to your account on another device?":"Allow "+r.name+" to join?")+"\nOnly approve if the code matches  "+r.code,"Pidge",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button3);if(a!=DialogResult.Cancel)call(new{op=a==DialogResult.Yes?"approve":"deny",code=r.code,to=room});}
  string previousRoom;int previousSeq=-1;
  void wallAction(string action){call(new{op="send",to=room,text="/"+action});}
@@ -302,7 +315,7 @@ partial class Pidge:Form{
  void attach(){using(var d=new OpenFileDialog()){if(d.ShowDialog()!=DialogResult.OK)return;try{if(new FileInfo(d.FileName).Length>8388608)throw new Exception("8 MB maximum");call(new{op="send",to=room,filename=Path.GetFileName(d.FileName),file=Convert.ToBase64String(File.ReadAllBytes(d.FileName))});}catch(Exception e){info.Text=e.Message;}}}
  async void download(R r){if(r==null)return;using(var d=new SaveFileDialog{FileName=Path.GetFileName(r.filename)})if(d.ShowDialog()==DialogResult.OK)try{var bytes=await client.GetByteArrayAsync("file/"+r.file);File.WriteAllBytes(d.FileName,bytes);}catch(Exception e){info.Text=e.Message;}}
 
- async void call(object q,string sent=null,bool polling=false){
+ async void call(object q,string sent=null,bool polling=false,InkPaper posted=null){
  if(busy){info.Text="Connecting… try again in a moment.";return;}busy=true;
  try{if(key!="")client.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
  using(var res=await client.PostAsync("api",new StringContent(json.Serialize(q),Encoding.UTF8,"application/json"))){
@@ -310,8 +323,9 @@ partial class Pidge:Form{
  var r=json.Deserialize<R>(await res.Content.ReadAsStringAsync());
  if(r.code!=null){save("pending",pending);info.Text="Waiting for approval     "+r.code;return;}
  if(r.key!=null||r.approved){key=r.key??pending;save("key",key);save("pending","");draw();return;}
+ if(posted!=null&&!posted.IsDisposed)posted.ResetPage();
  if(sent==entry.Text)entry.Clear();data=r;render(r,polling);}
- }catch(Exception e){showTyping(false);info.Text=e.Message;}finally{busy=false;}}
+ }catch(Exception e){showTyping(false);info.Text=e.Message;}finally{busy=false;if(posted!=null&&!posted.IsDisposed)posted.Enabled=true;}}
  void roster(){if(data!=null)pals.RefreshPeople(data.people.Where(x=>x.id!=data.id&&(!x.folded||search.Text.Length>0)&&x.name.IndexOf(search.Text,StringComparison.OrdinalIgnoreCase)>=0).OrderByDescending(x=>x.buddy).ThenBy(x=>x.group).ThenBy(x=>x.name));}
  string cue(R r,bool polling,double now){
  int newest=r.messages.Select(m=>m.seq).DefaultIfEmpty(0).Max();
@@ -350,14 +364,8 @@ partial class Pidge:Form{
 
 
 partial class Pidge {
- Form pigeonWindow(string caption,int w,int h){
-  return new Form{Text=caption,Icon=Icon,Font=Font,ClientSize=new Size(w,h),BackColor=side,ForeColor=ink,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
- }
- Button perchButton(Form f,string text,int x,int y,int w,Action run){
-  var b=new Button{Text=text,BackColor=paper,ForeColor=ink,FlatStyle=FlatStyle.Flat};b.FlatAppearance.BorderSize=0;b.SetBounds(x,y,w,36);if(style!="classic")rounded(b,fern||night?4:10);if(text=="Send"){b.BackColor=Color.FromArgb(86,54,119);b.ForeColor=Color.White;}b.Click+=(s,e)=>run();f.Controls.Add(b);return b;
- }
  sealed class InkPaper:Control {
-  readonly Bitmap layer=new Bitmap(768,384);
+  Bitmap layer=new Bitmap(768,384);
   readonly List<Bitmap> undo=new List<Bitmap>(),redo=new List<Bitmap>();
   int pointer=-1;PointF last;bool erase;
   public int Thickness=5;
@@ -372,39 +380,59 @@ partial class Pidge {
    stack.Add((Bitmap)layer.Clone());
   }
   void Remember(){Stash(undo);ClearStack(redo);}
+  public void ResetPage(){ClearStack(undo);ClearStack(redo);using(var g=Graphics.FromImage(layer))g.Clear(Color.Transparent);Invalidate();}
   public void Step(bool forward){
+   if(!Enabled)return;
    var stack=forward?redo:undo;if(pointer!=-1||stack.Count==0)return;
    Stash(forward?undo:redo);
    int i=stack.Count-1;
    using(var g=Graphics.FromImage(layer)){
     g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-    g.DrawImageUnscaled(stack[i],0,0);
+    Fit(g,stack[i],layer.Width,layer.Height);
    }
    stack[i].Dispose();stack.RemoveAt(i);Invalidate();
   }
-  public void Wipe(){if(pointer!=-1)return;Remember();using(var g=Graphics.FromImage(layer))g.Clear(Color.Transparent);Invalidate();}
-  void Render(Graphics g){
-   g.Clear(Color.FromArgb(255,254,249));
-   using(var rule=new Pen(Color.FromArgb(217,233,246),2))for(int y=32;y<384;y+=32)g.DrawLine(rule,0,y,768,y);
-   using(var edge=new Pen(Color.FromArgb(255,202,202),2))g.DrawLine(edge,48,0,48,384);
-   g.DrawImage(layer,0,0,768,384);
+  public void Wipe(){if(!Enabled||pointer!=-1)return;Remember();using(var g=Graphics.FromImage(layer))g.Clear(Color.Transparent);Invalidate();}
+  public Color Rule;
+  static void Fit(Graphics g,Bitmap src,int w,int h){
+   float k=Math.Min((float)w/src.Width,(float)h/src.Height);
+   if(src.Width==w&&src.Height==h)g.DrawImageUnscaled(src,0,0);
+   else g.DrawImage(src,(w-src.Width*k)/2,(h-src.Height*k)/2,src.Width*k,src.Height*k);
   }
-  public byte[] Export(){
-   bool empty=true;
-   for(int j=0;j<384&&empty;j++)for(int i=0;i<768;i++)if(layer.GetPixel(i,j).A!=0){empty=false;break;}
-   if(empty)return null;
-   using(var image=new Bitmap(768,384))using(var g=Graphics.FromImage(image))using(var buf=new MemoryStream()){
-    Render(g);image.Save(buf,System.Drawing.Imaging.ImageFormat.Png);return buf.ToArray();
+  void SizeLayer(){
+   if(Width<2||Height<2)return;
+   float k=Math.Min(2f,Math.Min(1920f/Width,840f/Height));
+   int w=Math.Max(1,(int)Math.Round(Width*k)),h=Math.Max(1,(int)Math.Round(Height*k));
+   if(layer.Width==w&&layer.Height==h)return;
+   using(var old=layer){
+    layer=new Bitmap(w,h);
+    using(var g=Graphics.FromImage(layer))Fit(g,old,w,h);
    }
   }
-  protected override void OnPaint(PaintEventArgs e){e.Graphics.ScaleTransform(Width/768f,Height/384f);Render(e.Graphics);}
-  PointF Map(Point p){return new PointF(p.X*768f/Width,p.Y*384f/Height);}
+  void Render(Graphics g,int w,int h){
+   g.Clear(BackColor);
+   float scale=h/(float)Math.Max(Height,1);
+   using(var rule=new Pen(Rule,Math.Max(1,scale)))
+    for(float y=23*scale;y<h;y+=23*scale)g.DrawLine(rule,0,y,w,y);
+   Fit(g,layer,w,h);
+  }
+  public byte[] Export(){
+   SizeLayer();
+   bool empty=true;
+   for(int j=0;j<layer.Height&&empty;j++)for(int i=0;i<layer.Width;i++)if(layer.GetPixel(i,j).A!=0){empty=false;break;}
+   if(empty)return null;
+   using(var image=new Bitmap(layer.Width,layer.Height))using(var g=Graphics.FromImage(image))using(var buf=new MemoryStream()){
+    Render(g,image.Width,image.Height);image.Save(buf,System.Drawing.Imaging.ImageFormat.Png);return buf.ToArray();
+   }
+  }
+  protected override void OnPaint(PaintEventArgs e){Render(e.Graphics,Width,Height);}
+  PointF Map(Point p){return new PointF(p.X*(float)layer.Width/Width,p.Y*(float)layer.Height/Height);}
   void StartInk(int id,Point p,bool rubber){
-   if(pointer!=-1)return;pointer=id;last=Map(p);erase=rubber||Shade==Color.White;Remember();Stroke(id,p,true);
+   if(pointer!=-1)return;SizeLayer();pointer=id;last=Map(p);erase=rubber||Shade==Color.White;Remember();Stroke(id,p,true);
   }
   void Stroke(int id,Point p,bool dot=false){
    if(pointer!=id)return;
-   PointF now=Map(p);float w=erase?Math.Max(26,3*Thickness):Thickness;
+   PointF now=Map(p);float w=(erase?Math.Max(26,3*Thickness):Thickness)*layer.Width/(2f*Width);
    using(var g=Graphics.FromImage(layer))using(var pen=new Pen(erase?Color.Transparent:Shade,w)){
     g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
     if(erase)g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
@@ -438,39 +466,107 @@ partial class Pidge {
    if(disposing){layer.Dispose();ClearStack(undo);ClearStack(redo);}base.Dispose(disposing);
   }
  }
- void drawNote(){
-  string dest=room;
-  using(var f=pigeonWindow("Draw a note",800,500)){
-   var pad=new InkPaper();pad.SetBounds(16,56,768,384);f.Controls.Add(pad);
-   var sizes=new Button[3];int[] widths={2,5,12};
-   int[] colors={0x242039,0xbd3272,0xc35c19,0x247661,0x356dcc,0x7853bb,0xffffff};
-   string[] names={"Ink","Berry","Orange","Forest","Blue","Purple","Erase"};
-   var chips=new Button[7];
-   for(int i=0;i<7;i++){
-    int k=i;var c=Color.FromArgb(colors[k]|unchecked((int)0xff000000));
-    var b=chips[i]=perchButton(f,names[i],16+i*77,10,73,()=>{
-     pad.Shade=c;for(int j=0;j<7;j++)chips[j].Text=(k==j?"• ":"")+names[j];
-    });b.BackColor=c;b.ForeColor=i==6?Color.Black:Color.White;
-   }
-   chips[0].Text="• Ink";
-   for(int i=0;i<3;i++){
-    int k=i;
-    var b=sizes[i]=perchButton(f,new[]{"Thin","Fine","Bold"}[i],566+i*74,10,70,()=>{
-     pad.Thickness=widths[k];foreach(var other in sizes)other.FlatAppearance.BorderSize=other==sizes[k]?2:0;
-    });
-   }
-   sizes[1].FlatAppearance.BorderSize=2;
-   var status=new Label{TextAlign=ContentAlignment.MiddleLeft,Text="Right-drag to erase",AutoEllipsis=true};status.SetBounds(282,450,362,36);f.Controls.Add(status);
-   perchButton(f,"Undo",16,450,82,()=>pad.Step(false));
-   perchButton(f,"Redo",102,450,82,()=>pad.Step(true));
-   perchButton(f,"Clear",188,450,82,pad.Wipe);
-   f.KeyPreview=true;f.KeyDown+=(sender,e)=>{if(e.Control&&(e.KeyCode==Keys.Z||e.KeyCode==Keys.Y)){pad.Step(e.KeyCode==Keys.Y||e.Shift);e.SuppressKeyPress=true;}};
-   perchButton(f,"Send",664,450,120,()=>{
-    if(busy||dest!=room){status.Text="Chat updating. Try again shortly.";return;}
-    byte[] bytes=pad.Export();if(bytes==null){status.Text="Draw something first.";return;}
-    call(new{op="send",to=dest,filename="Drawing.png",file=Convert.ToBase64String(bytes)});f.Close();
-   });
-   f.ShowDialog(this);
+ InkPaper inlineInk;
+ Panel inkBox;
+ string inkDest;
+ bool drawingMode;
+ Button inkWidth;
+ readonly List<Control> inkHidden=new List<Control>();
+ Button inkButton(string caption,Action run){
+  var b=new Button{Text=caption,Font=Font,FlatStyle=FlatStyle.Flat,BackColor=paper,ForeColor=ink,Cursor=Cursors.Hand,TabStop=true};
+  b.FlatAppearance.BorderSize=0;b.Click+=(s,e)=>run();inkBox.Controls.Add(b);if(style!="classic"&&caption!=""){
+   b.Paint+=(s,e)=>{
+    var g=e.Graphics;g.Clear(inkBox.BackColor);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+    bool hot=b.Focused||b.ClientRectangle.Contains(b.PointToClient(Cursor.Position));
+    Fill(g,Box(1,1,b.Width-2,b.Height-2),plum?12:8,hot?blue:b.BackColor);
+    txt(g,b.Text,b.Font,hot?(night?Color.Black:Color.White):b.ForeColor,b.ClientRectangle,true);
+   };
   }
+  return b;
+ }
+ void buildInk(){
+  inkDest=room;
+  inkBox=new Panel{BackColor=composer.BackColor};
+  inlineInk=new InkPaper{BackColor=composer.BackColor,Rule=Hex(night?0x36434e:plum?0xe1d3df:fern?0xceddcf:0xd4e2f1)};
+  inkBox.Controls.Add(inlineInk);
+  var text=inkButton("Text",drawNote);
+  int[] colors=night?new[]{0xfaf4dd,0xff88b6,0xffae6a,0x67debb,0x81baff,0xc6a5ff}:new[]{0x242039,0xbd3272,0xc35c19,0x247661,0x356dcc,0x7853bb};
+  string[] names={"Ink","Berry","Orange","Forest","Blue","Purple"};
+  var chips=new Button[6];int selected=0;
+  inlineInk.Shade=Hex(colors[0]);
+  var eraser=inkButton("Erase",()=>{});
+  Action<int> select=index=>{
+   selected=index;inlineInk.Shade=index<0?Color.White:Hex(colors[index]);
+   foreach(var button in chips)button.Invalidate();
+   eraser.BackColor=index<0?blue:paper;
+   eraser.ForeColor=index<0?(night?Color.Black:Color.White):ink;
+  };
+  eraser.Click+=(s,e)=>select(selected<0?0:-1);
+  for(int i=0;i<6;i++){
+   int k=i;var c=Hex(colors[k]);
+   var b=chips[i]=inkButton("",()=>select(k));
+   b.AccessibleName=names[i];b.BackColor=composer.BackColor;
+   b.Paint+=(s,e)=>{
+    var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+    int x=b.Width/2,y=b.Height/2,r=Math.Min(9,Math.Min(x,y)-4);
+    if(r<1)return;
+    using(var brush=new SolidBrush(c))g.FillEllipse(brush,x-r,y-r,r*2,r*2);
+    if(selected==k||b.Focused)using(var pen=new Pen(c,selected==k?2:1))g.DrawEllipse(pen,x-r-3,y-r-3,r*2+6,r*2+6);
+   };
+  }
+  inkWidth=inkButton("Fine",()=>{
+   int width=inlineInk.Thickness;
+   inlineInk.Thickness=width==5?12:width==12?2:5;
+   inkWidth.Text=width==5?"Bold":width==12?"Thin":"Fine";
+  });
+  var undo=inkButton("Undo",()=>inlineInk.Step(false));
+  var redo=inkButton("Redo",()=>inlineInk.Step(true));
+  var clearInk=inkButton("Clear",inlineInk.Wipe);
+  Action fit=()=>{
+   int w=inkBox.ClientSize.Width,h=inkBox.ClientSize.Height;
+   if(w<240||h<100)return;
+   int unit=Math.Min(79,(w-8)/6),x=4;
+   foreach(var button in new[]{text,eraser,inkWidth,undo,redo,clearInk}){
+    button.SetBounds(x,h-32,unit-4,30);x+=unit;
+   }
+   int rows=h>=212?6:3,rail=rows==6?34:62;
+   int pitch=Math.Min(36,(h-37)/rows);
+   for(int i=0;i<6;i++)chips[i].SetBounds(2+(i/rows)*29,(h-37-pitch*rows)/2+i%rows*pitch,29,pitch);
+   inlineInk.SetBounds(rail,0,w-rail,h-36);
+  };
+  inkBox.Resize+=(s,e)=>fit();
+  composer.Controls.Add(inkBox);
+  inkBox.Visible=false;
+ }
+ void layoutInk(){
+  if(!drawingMode||inkBox==null||inkBox.IsDisposed)return;
+  int margin=fern?110:3;
+  inkBox.SetBounds(3,3,composer.Width-3-margin,composer.Height-6);
+  inkBox.BringToFront();
+ }
+ void drawNote(){
+  if(drawingMode){endInk();return;}
+  if(inkBox==null||inkBox.IsDisposed||inkDest!=room){
+   if(inkBox!=null&&!inkBox.IsDisposed)inkBox.Dispose();
+   buildInk();
+  }
+  inkHidden.Clear();
+  foreach(Control c in composer.Controls)if(c.Visible&&c!=inkBox&&c!=sendBtn)inkHidden.Add(c);
+  foreach(var c in inkHidden)c.Hide();
+  drawingMode=true;inkBox.Show();arrange();inlineInk.Focus();typed=DateTime.MinValue;
+ }
+ void endInk(){
+  if(!drawingMode)return;
+  drawingMode=false;inkBox.Hide();arrange();
+  foreach(var c in inkHidden)if(!c.IsDisposed)c.Show();
+  inkHidden.Clear();if(custom)fitEntry();entry.Focus();
+ }
+ void sendDrawing(){
+  if(!drawingMode||room!=inkDest||!inlineInk.Enabled)return;
+  if(busy){info.Text="Refreshing chat. Please try Send again.";return;}
+  byte[] bytes=inlineInk.Export();
+  if(bytes==null){info.Text="Draw something first.";return;}
+  inlineInk.Enabled=false;
+  call(new{op="send",to=inkDest,filename="Drawing.png",file=Convert.ToBase64String(bytes)},null,false,inlineInk);
  }
 }
