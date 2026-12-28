@@ -1,5 +1,7 @@
 # Pidge
 
+[Download Pidge for your device](https://aveycole.github.io/pidge/) · [Invite a friend](https://aveycole.github.io/pidge/#invite) · [Host a server](#host-on-a-pi-or-pc)
+
 ## Drawing and household notes
 
 - **Windows** — Click Draw or the pencil beside the message box, or press Ctrl+D. Drag with the mouse, finger or pen. Right-drag to erase. Ctrl+Z undoes a stroke and Ctrl+Y redoes it.
@@ -12,19 +14,13 @@ On Windows, Android, Web and Home the message box expands into lined paper below
 
 The entire message field is lined. Choose one of six round color swatches on the left, then draw anywhere in the field. Fine cycles through three widths. Undo and Redo keep up to ten steps. The picture follows the field size and keeps your strokes in proportion. Send posts a PNG photo to the current conversation. Other clients display it like any other photo. Each person draws and sends their own notes.
 
-### Private household board
+### Messenger tools
 
-Send `/board` once to create your private **#Household** room. Open it from Buddies. Other devices linked to your account share access. Add a buddy with `/invitebuddy Sam`. Invited members can read the entire room history. Check membership with `/members`. Anyone in a private room may pin and check off notes. Only the note author or room owner can unpin one.
+On Windows click the pigeon, then **Messenger tools**. On Android use the chat menu or the plus button. On Wii press **+** in chat. On 3DS tap **Chat options**. Open Messenger tools and select an action. Text fields ask for the value you need. You can leave an unfinished message in the composer.
 
-| Send inside the room | Result |
-| --- | --- |
-| `/pin Buy milk` | Add a numbered note |
-| `/pins` | Show current notes and their numbers |
-| `/done 1` | Mark note 1 complete |
-| `/reopen 1` | Put it back on the list |
-| `/unpin 1` | Remove the pin while keeping room history |
+Open **Rooms and household board** or **Household board** and choose **Create or find Household**. Open **#Household** from Buddies. Invite friends from the room menu. Invited members can read previous messages. Each room holds 24 notes of 140 characters each. Choose **Pin a note** to add one. Choose **View or edit pinned notes** and select a note to mark it done or reopen it. The author and room owner can remove it.
 
-Each private room has its own board. It holds 24 notes of up to 140 characters each. The list is stored on the server. Run /pins again to bring it back into view. These commands also work with ! in place of / on limited keyboards.
+On Wii use the pointer or D-pad to select, A to confirm, B to go back and Left or Right to change pages. Hold A on the drawing pad to draw. Use **Search and history** to browse earlier messages and return to live chat.
 
 ### Smileys and Pidge Paper
 

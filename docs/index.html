@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Pidge · Downloads</title><link rel="icon" href="pigeon.png">
+<style>
+@font-face{font-family:Fraunces;src:url(fraunces.ttf)}
+@font-face{font-family:Atkinson;src:url(atkinsonhyperlegible.ttf)}
+*{box-sizing:border-box}
+:root{--wine:#37253f;--plum:#613b79;--wash:#f8eff5;--paper:#fffcf7;--edge:#e4d6df;--gray:#765f76}
+body{margin:0;background:#e5dff0;color:var(--wine);font:17px/1.42 Atkinson,Arial,sans-serif}
+h1,h2,.brand{font:800 32px/1.1 Fraunces,Georgia,serif;letter-spacing:-.7px;margin:0}
+h2{font-size:26px}a{color:var(--plum);text-underline-offset:3px}
+button,input,textarea,select{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button{background:none;border:0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #be7524;outline-offset:2px}
+main{max-width:1010px;margin:5vh auto;background:var(--paper);border-radius:21px;overflow:hidden;box-shadow:0 15px 38px #3c24471a}
+header,footer,.brand,.pill,.tab,.actions,.foot{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between;background:#efdbec;padding:16px 24px}
+.brand img{width:43px;height:43px;border-radius:13px}
+header button,.plain{color:var(--plum);padding:8px 14px;font-weight:bold;border:1px solid #cfb7cf;border-radius:14px}
+header button:hover,.plain:hover{background:#fff8}
+.layout{display:grid;grid-template-columns:260px 1fr}
+nav{padding:20px 15px;background:var(--wash);border-right:1px solid var(--edge)}
+.tab{width:100%;text-align:left;padding:9px 15px;border-radius:12px;gap:14px}
+.tab svg{width:23px;height:23px;flex:none}
+.tab:hover{background:#eddfe9}
+.tab[aria-current=true],.pill{background:var(--plum);color:white;text-decoration:none}
+small,footer,.meta{font-size:15px;color:var(--gray)}
+nav small{display:block;letter-spacing:1.5px;font-size:12px;font-weight:bold;margin:17px 14px 7px;text-transform:uppercase}
+nav small:first-child{margin-top:4px}
+article{min-width:0}
+.intro{padding:26px 32px 21px;border-bottom:1px solid var(--edge)}
+.intro p{margin:7px 0 0;color:var(--gray)}
+#detail{padding:28px 32px}
+.buddy{display:flex;align-items:center;gap:15px;margin-bottom:16px}
+.face{width:62px;height:62px;border-radius:50%;background:#bfe6d3;display:grid;place-items:center;position:relative;flex:none}
+.face:after{content:'';width:14px;height:14px;background:#34ad81;position:absolute;bottom:0;right:1px;border:3px solid var(--paper);border-radius:100%}
+.face svg{width:32px;height:32px}
+.actions{flex-wrap:wrap;margin:18px 0 23px}
+.pill{padding:12px 19px;border-radius:14px;font-weight:bold;justify-content:center;gap:18px}
+.pill:hover{background:#462855}
+.steps{list-style:none;padding:0;margin:22px 0}
+.steps li{display:flex;align-items:flex-start;gap:13px;margin:15px 0}
+.steps span{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#f5c6d6;flex:none;font:700 16px Fraunces}
+.steps li:nth-child(2) span{background:#bee5d5}.steps li:nth-child(3) span{background:#ccdcff}.steps li:nth-child(4) span{background:#ffdb90}
+code{display:block;background:var(--wash);border-radius:10px;margin-top:8px;font:14px/1.55 monospace;padding:10px;overflow-wrap:anywhere;user-select:all}
+details{border-top:1px solid var(--edge);padding:16px 0;color:var(--gray)}
+summary{color:var(--plum);font-weight:bold}
+footer{background:var(--wash);border-top:1px solid var(--edge);flex-wrap:wrap}
+footer a{text-decoration:none}
+dialog{border:1px solid var(--edge);border-radius:20px;color:inherit;background:var(--paper);max-width:min(435px,94vw);padding:24px}
+dialog::backdrop{background:#26103269}
+input,textarea,select{display:block;background:white;border:1px solid #bea9c0;border-radius:10px;padding:10px;width:100%;margin:6px 0 13px}
+textarea{height:166px;resize:vertical;font-size:15px}
+.close{float:right;font-size:25px;line-height:1}
+#mobile{display:none}
+@media(max-width:1020px){main{margin:16px}}
+@media(max-width:720px){body{font-size:16px}main{margin:0;border-radius:0;min-height:100vh}header,footer{padding:13px 16px}.brand{font-size:26px}.brand img{width:35px;height:35px}nav{display:none}.layout{display:block}#mobile{display:block;margin-top:15px;margin-bottom:0}.intro,#detail{padding:19px}h1{font-size:28px}.actions a{flex-grow:1}.face{width:50px;height:50px}h2{font-size:23px}.steps li{gap:10px}footer{font-size:14px}}
+</style></head>
+<body><main>
+<header><div class="brand"><img alt="" src="pigeon.png">Pidge</div><button id="invite">Invite a friend</button></header>
+<div class="layout"><nav aria-label="Devices"></nav>
+<article><div class="intro"><h1>Get Pidge</h1><p>Pick your device to download Pidge and join your friends.</p>
+<select id="mobile" aria-label="Choose your device"></select></div>
+<div id="detail" aria-live="polite"><a href="https://github.com/AveyCole/pidge/releases/latest">All downloads on GitHub</a></div></article></div>
+<footer><a href="#server">Host your own server</a><div class="foot"><a href="https://github.com/AveyCole/pidge/releases/latest">All downloads</a> · <a href="https://github.com/AveyCole/pidge">Source</a></div></footer>
+</main>
+<dialog id="letter"><button class="close" aria-label="Close" onclick="this.parentElement.close()">×</button>
+<h2>Invite a friend</h2>
+<p>Share your server address and the setup guide. Your friend picks a name and the server owner approves their request.</p>
+<label>Server hostname<input id="hostname" placeholder="chat.example.org" autocomplete="off" maxlength="120" autocapitalize="none" spellcheck="false"></label>
+<label>Invitation preview<textarea id="preview" readonly></textarea></label>
+<div class="actions"><a id="email" class="pill">Open email app</a><button class="plain" id="copy">Copy invite</button></div>
+<small id="feedback" role="status">Only the hostname belongs here. Keep access codes private. Nothing is sent until you send the email.</small>
+</dialog>
+<script src="devices.js"></script></body></html>
